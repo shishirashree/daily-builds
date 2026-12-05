@@ -225,3 +225,16 @@ def test_cli_markdown_and_errors(capsys, tmp_path):
     assert main([str(bad)]) == 2
     assert "line 2" in capsys.readouterr().err
     assert main([str(tmp_path / "missing.csv")]) == 2
+
+
+# ---------- browser entry point ----------
+
+def test_web_run_returns_minor_units_and_errors():
+    from billsplit.web import run
+
+    data = json.loads(run(SAMPLE.read_text(encoding="utf-8")))
+    assert data["entries"] == 10 and len(data["transfers"]) == 4
+    assert sum(p["balance"] for p in data["people"]) == 0
+    assert data["pairwise"] == 10 and data["greedy"] >= 4
+    err = json.loads(run("paid_by,amount,split\nA,10,A=3;B=3\n"))
+    assert "line 2" in err["error"]

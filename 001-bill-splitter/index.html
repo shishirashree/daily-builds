@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Bill Splitter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool for friends settling up
+   IDEA a Swiss railway departures board: who pays, to whom, how much
+   PICTURE the transfer board with huge hanging amounts + a diverging balance chart
+   COLOUR white, black, signal red for money owed, one grey
+   TYPE Archivo wide 800 + Archivo
+   LAYOUT laptop: editor left, board right; phone: title, board, editor */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--red:light-dark(#e4002b,#ff4d5e);--grey:light-dark(#6b6b6b,#a3a3a3);--rule:light-dark(#e3e3e3,#2a2a2a);--panel:light-dark(#f5f5f5,#181818)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1340px;margin:0 auto}
+header{border-top:10px solid var(--ink);display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(34px,5vw,52px);font-stretch:112%;font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:18px 0 0}
+.lede{margin:8px 0 0;max-width:60ch;color:var(--grey)}
+.status{font-size:14px;color:var(--grey);white-space:nowrap}
+.status b{color:var(--ink)}
+.grid{display:grid;gap:40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.board{order:2}}
+h2{font-size:20px;font-stretch:112%;font-weight:800;margin:0 0 12px;letter-spacing:-.01em}
+.board-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:3px solid var(--ink);padding-bottom:8px;flex-wrap:wrap}
+.board-head h2{margin:0}
+.count{font-size:clamp(40px,6vw,72px);font-weight:800;font-stretch:112%;line-height:1;letter-spacing:-.03em}
+.count small{font-size:16px;font-weight:600;letter-spacing:0;margin-left:6px}
+.saving{color:var(--grey);font-size:14px;margin:10px 0 0}
+.tx{list-style:none;margin:0;padding:0}
+.tx li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 20px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--rule)}
+.amt{font-size:clamp(26px,3.4vw,40px);font-weight:800;font-stretch:112%;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:5.5em}
+.who{font-size:17px}
+.who b{font-weight:700}
+.arrow{color:var(--red);font-weight:800;margin:0 6px}
+.empty{padding:24px 0;color:var(--grey)}
+.bal{margin-top:32px}
+.row{display:grid;grid-template-columns:minmax(4.5em,8em) minmax(0,1fr) max-content;gap:12px;align-items:center;padding:6px 0;font-size:15px}
+.track{position:relative;height:22px}
+.track::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1px solid var(--grey)}
+.bar{position:absolute;top:0;bottom:0;background:var(--ink)}
+.bar.neg{background:var(--red)}
+.val{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:7.5em}
+.val.neg{color:var(--red)}
+.legend{display:flex;justify-content:space-between;font-size:13px;color:var(--grey);margin:4px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:20px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:700;border-bottom:2px solid var(--ink)}
+.editor{background:var(--panel);padding:20px;border-top:3px solid var(--ink)}
+label{display:block;font-weight:700;font-size:15px;margin:0 0 6px}
+textarea{width:100%;min-height:300px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:12px;border:1px solid var(--grey);background:var(--bg);color:var(--ink);resize:vertical;white-space:pre;overflow-x:auto}
+input[type=text],select{font:16px Archivo,system-ui,sans-serif;padding:10px;border:1px solid var(--grey);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:16px;margin-top:16px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button,.file{font:700 15px Archivo,system-ui,sans-serif;min-height:44px;padding:10px 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+button.primary{background:var(--ink);color:var(--bg)}
+button:hover,.file:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible,.file:focus-within,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.error{margin-top:14px;padding:12px 14px;border-left:4px solid var(--red);background:var(--bg);color:var(--red);font-weight:600}
+.help{font-size:14px;color:var(--grey);margin-top:18px}
+.help code{font-size:13px;background:var(--bg);padding:1px 4px}
+.help table{margin-top:8px}
+.help td{white-space:normal;text-align:left}
+footer{color:var(--grey);font-size:14px;border-top:1px solid var(--rule)}
+footer a{color:var(--ink)}
+@media(max-width:600px){textarea{min-height:220px}.row{grid-template-columns:minmax(4em,6em) minmax(0,1fr) max-content}.amt{min-width:0;text-align:left}.tx li{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <div>
+      <h1>Bill splitter</h1>
+      <p class="lede">Paste the group’s expenses and get the fewest payments that square everyone up. Runs entirely in your browser; nothing is uploaded.</p>
+    </div>
+    <div class="status" id="status" role="status">Loading the Python engine…</div>
+  </header>
+</div>
+
+<main class="band grid" style="padding-top:0">
+  <section class="board" aria-labelledby="board-title">
+    <div class="board-head">
+      <h2 id="board-title">Settle up</h2>
+      <div class="count" id="count">4<small>payments</small></div>
+    </div>
+    <p class="saving" id="saving"></p>
+    <ol class="tx" id="tx"></ol>
+    <div class="btns"><button type="button" id="copy">Copy as message</button></div>
+
+    <div class="bal">
+      <h2>Who is up, who is down</h2>
+      <div id="bars"></div>
+      <div class="legend"><span>owes</span><span>gets back</span></div>
+      <div class="scroll"><table id="table" aria-label="Paid, fair share and balance per person"></table></div>
+    </div>
+  </section>
+
+  <section class="editor" aria-labelledby="ed-title">
+    <h2 id="ed-title">Expenses</h2>
+    <label for="csv">One row per expense (CSV). The sample is a made-up Goa trip.</label>
+    <textarea id="csv" spellcheck="false">date,description,paid_by,amount,split
+2026-11-01,Villa booking (3 nights),Asha,"18,000",all
+2026-11-01,Airport cab,Ravi,1450,all
+2026-11-01,Dinner at shack,Meera,3275.50,all-Kabir
+2026-11-02,Scooter rental (2 scooters),Kabir,2400,Kabir:1;Ravi:1;Asha:1;Meera:1
+2026-11-02,Parasailing,Asha,4500,Asha;Meera;Zoya
+2026-11-02,Groceries,Zoya,1890,all
+2026-11-03,Club entry,Ravi,6000,Ravi=1500;Kabir=1500;Zoya=1500;Asha=1500
+2026-11-03,Breakfast,Kabir,980,all
+2026-11-04,Return cab,Meera,1600,all
+# Ravi already paid Asha back part of his share in cash:
+2026-11-04,Cash to Asha,Ravi,2000,Asha</textarea>
+    <div id="err" class="error" hidden></div>
+    <div class="opts">
+      <div><label for="strategy">Method</label>
+        <select id="strategy"><option value="auto">Fewest payments (exact)</option><option value="greedy">Simple greedy</option></select></div>
+      <div><label for="people">Members who paid nothing yet</label>
+        <input type="text" id="people" placeholder="e.g. Neha;Arjun"></div>
+      <div><label for="cur">Currency</label>
+        <input type="text" id="cur" value="₹" maxlength="4"></div>
+    </div>
+    <div class="btns">
+      <label class="file">Open CSV file<input type="file" id="file" accept=".csv,text/csv,text/plain"></label>
+      <button type="button" id="blank">Start blank</button>
+      <button type="button" id="reset">Restore sample</button>
+    </div>
+    <div class="help">
+      <b>The split column</b>
+      <div class="scroll"><table>
+        <tr><td><code>all</code></td><td>everyone in the file, equally</td></tr>
+        <tr><td><code>all-Kabir</code></td><td>everyone except Kabir (use <code>;</code> for more)</td></tr>
+        <tr><td><code>Asha;Ravi</code></td><td>just those people, equally</td></tr>
+        <tr><td><code>Asha:2;Ravi:1</code></td><td>by shares, 2 to 1</td></tr>
+        <tr><td><code>Asha=200;Ravi=250</code></td><td>exact amounts, must add up</td></tr>
+      </table></div>
+      <p>A repayment already made is a row too: Ravi gave Asha ₹2000 → <code>paid_by=Ravi, amount=2000, split=Asha</code>.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="band">Day 001 of <a href="https://github.com/shishirashree/daily-builds">Daily Build</a>. The same Python code as the command-line tool runs here via Pyodide. <a href="https://github.com/shishirashree/daily-builds/tree/main/001-bill-splitter">Source and README</a>.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/pyodide@0.26.4/pyodide.js"></script>
+<script>
+{
+const SAMPLE_RESULT = {"entries":10,"total":4209550,"people":[{"name":"Asha","paid":2250000,"share":1120288,"balance":1129712},{"name":"Ravi","paid":945000,"share":770288,"balance":174712},{"name":"Meera","paid":487550,"share":770287,"balance":-282737},{"name":"Kabir","paid":338000,"share":688400,"balance":-350400},{"name":"Zoya","paid":189000,"share":860287,"balance":-671287}],"transfers":[{"from":"Kabir","to":"Asha","amount":350400},{"from":"Meera","to":"Asha","amount":108025},{"from":"Meera","to":"Ravi","amount":174712},{"from":"Zoya","to":"Asha","amount":671287}],"pairwise":10,"greedy":4};
+const MODULES = ["__init__.py", "ledger.py", "settle.py", "web.py"];
+const $ = id => document.getElementById(id);
+const csvEl = $("csv"), sample = csvEl.value;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let py = null, runFn = null, last = SAMPLE_RESULT, timer = null;
+
+function money(minor) {
+  const cur = $("cur").value;
+  const sign = minor < 0 ? "-" : "", a = Math.abs(minor);
+  return sign + cur + Math.floor(a / 100).toLocaleString("en-IN") + "." + String(a % 100).padStart(2, "0");
+}
+
+function render(r) {
+  last = r;
+  const n = r.transfers.length;
+  $("count").innerHTML = n + "<small>" + (n === 1 ? "payment" : "payments") + "</small>";
+  const notes = [r.entries + " entries, " + money(r.total) + " in total."];
+  if (r.pairwise > n) notes.push("Settling pair by pair would take " + r.pairwise + ".");
+  if (r.greedy > n) notes.push("The usual greedy method needs " + r.greedy + ".");
+  $("saving").textContent = notes.join(" ");
+  $("tx").innerHTML = n ? r.transfers.map(t =>
+    `<li><span class="amt">${esc(money(t.amount))}</span><span class="who"><b>${esc(t.from)}</b><span class="arrow" aria-label="pays">→</span><b>${esc(t.to)}</b></span></li>`).join("")
+    : `<li class="empty">Everyone is already square. Nothing to pay.</li>`;
+  const people = [...r.people].sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
+  const max = Math.max(1, ...people.map(p => Math.abs(p.balance)));
+  $("bars").innerHTML = people.map(p => {
+    const w = Math.abs(p.balance) / max * 50, neg = p.balance < 0;
+    const pos = neg ? `right:50%;width:${w}%` : `left:50%;width:${w}%`;
+    return `<div class="row"><span>${esc(p.name)}</span><span class="track"><span class="bar ${neg ? "neg" : ""}" style="${pos}"></span></span><span class="val ${neg ? "neg" : ""}">${esc(money(p.balance))}</span></div>`;
+  }).join("");
+  $("table").innerHTML = "<tr><th>Person</th><th>Paid</th><th>Fair share</th><th>Balance</th></tr>" +
+    people.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(money(p.paid))}</td><td>${esc(money(p.share))}</td><td>${esc(money(p.balance))}</td></tr>`).join("");
+}
+
+function compute() {
+  if (!runFn) return;
+  const out = JSON.parse(runFn(csvEl.value, $("strategy").value, $("people").value));
+  const err = $("err");
+  if (out.error) { err.textContent = out.error; err.hidden = false; return; }
+  err.hidden = true;
+  render(out);
+}
+const schedule = () => { clearTimeout(timer); timer = setTimeout(compute, 250); };
+
+csvEl.addEventListener("input", schedule);
+$("strategy").addEventListener("change", compute);
+$("people").addEventListener("input", schedule);
+$("cur").addEventListener("input", () => render(last));
+$("reset").addEventListener("click", () => { csvEl.value = sample; compute(); });
+$("blank").addEventListener("click", () => { csvEl.value = "date,description,paid_by,amount,split\n"; compute(); csvEl.focus(); });
+$("file").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { csvEl.value = String(rd.result).replace(/^﻿/, ""); compute(); };
+  rd.readAsText(f);
+});
+$("copy").addEventListener("click", async () => {
+  const lines = last.transfers.length ? last.transfers.map(t => `${t.from} pays ${t.to} ${money(t.amount)}`) : ["Everyone is square."];
+  const btn = $("copy");
+  try { await navigator.clipboard.writeText("Settle up:\n" + lines.join("\n")); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Copy blocked by browser"; }
+  setTimeout(() => btn.textContent = "Copy as message", 1800);
+});
+
+render(SAMPLE_RESULT);
+
+(async () => {
+  const st = $("status");
+  try {
+    if (typeof loadPyodide !== "function") throw new Error("Pyodide script did not load");
+    st.textContent = "Loading the Python engine (about 10 MB, first visit only)…";
+    py = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/" });
+    py.FS.mkdirTree("/home/pyodide/billsplit");
+    for (const m of MODULES) {
+      const res = await fetch("billsplit/" + m);
+      if (!res.ok) throw new Error("could not fetch billsplit/" + m);
+      py.FS.writeFile("/home/pyodide/billsplit/" + m, await res.text());
+    }
+    py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+    runFn = py.pyimport("billsplit.web").run;
+    st.innerHTML = "<b>Live.</b> Edit the expenses and the payments update.";
+    compute();
+  } catch (e) {
+    st.textContent = "Showing the sample result only: the Python engine could not load (" + e.message + ").";
+    csvEl.readOnly = true;
+  }
+})();
+}
+</script>
+</body>
+</html>

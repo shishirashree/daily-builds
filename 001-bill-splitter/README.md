@@ -1,5 +1,7 @@
 # 001 · Bill Splitter with Minimal Settle-Up
 
+**▶ Live demo: https://shishirashree.github.io/daily-builds/001-bill-splitter/** (runs in your browser, nothing is uploaded)
+
 Split shared expenses from a plain CSV and get the **fewest possible "X pays Y" transfers** to square everyone up.
 
 ## The problem
@@ -28,6 +30,7 @@ Trips, flatmates, office lunches and wedding shopping all end the same way: a lo
 - Output as a terminal table, **Markdown** (paste into WhatsApp/Slack/GitHub) or **JSON**.
 - Clear error messages with line numbers (e.g. "line 7: exact split adds up to 450.00 but the amount is 500.00").
 - No dependencies beyond the Python 3.10+ standard library.
+- **Web version** (`index.html`): paste or open a CSV, results update as you type, copy the payments as a chat message. It runs the exact same `billsplit` package via Pyodide, so the CLI and the web page can never disagree.
 
 ## Install & run
 
@@ -45,6 +48,12 @@ python3 -m billsplit samples/goa_trip.csv --strategy greedy      # compare with 
 python3 -m billsplit expenses.csv --people "Neha;Arjun"          # members who paid nothing yet
 python3 -m billsplit expenses.csv --currency '$'
 cat expenses.csv | python3 -m billsplit -                        # read from stdin
+```
+
+Or open the web version locally (it runs the same Python package in the browser via [Pyodide](https://pyodide.org)):
+
+```bash
+python3 -m http.server 8000   # then visit http://localhost:8000/
 ```
 
 Run the tests:
