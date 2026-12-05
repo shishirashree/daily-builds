@@ -8,3 +8,4 @@ Want a specific problem solved? Add it to [IDEAS.md](IDEAS.md).
 
 | Day | Date | Project | Problem it solves | Stack |
 |-----|------|---------|-------------------|-------|
+| 001 | 2026-12-05 | [001-bill-splitter](001-bill-splitter/) | Settle shared trip/flat expenses from a CSV with the provably fewest transfers | Python (stdlib) |

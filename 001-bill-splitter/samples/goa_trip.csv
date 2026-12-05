@@ -1,0 +1,13 @@
+# SAMPLE DATA — a made-up 4-day Goa trip for 5 friends
+date,description,paid_by,amount,split
+2026-11-01,Villa booking (3 nights),Asha,"18,000",all
+2026-11-01,Airport cab,Ravi,1450,all
+2026-11-01,Dinner at shack,Meera,3275.50,all-Kabir
+2026-11-02,Scooter rental (2 scooters),Kabir,2400,Kabir:1;Ravi:1;Asha:1;Meera:1
+2026-11-02,Parasailing,Asha,4500,Asha;Meera;Zoya
+2026-11-02,Groceries,Zoya,1890,all
+2026-11-03,Club entry,Ravi,6000,Ravi=1500;Kabir=1500;Zoya=1500;Asha=1500
+2026-11-03,Breakfast,Kabir,980,all
+2026-11-04,Return cab,Meera,1600,all
+# Ravi already paid Asha back part of his share in cash:
+2026-11-04,Cash to Asha,Ravi,2000,Asha
