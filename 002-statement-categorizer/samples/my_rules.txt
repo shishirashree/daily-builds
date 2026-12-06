@@ -1,0 +1,6 @@
+# SAMPLE personal rules (checked before the built-in ones). Edit freely.
+# 'Category: term, term' -- see README for the full syntax.
+Rent & housing (out): payee=Priya Nair, payee=Rahul Sharma & amount>=10000
+Groceries: payee=Ramesh Kumar
+Friends & splits: payee=Ankit Verma
+Own accounts (skip): vpa=me.saver@okhdfcbank

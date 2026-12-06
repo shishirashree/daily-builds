@@ -11,3 +11,4 @@ Want a specific problem solved? Add it to [IDEAS.md](IDEAS.md).
 | Day | Date | Project | Live demo | Problem it solves | Stack |
 |-----|------|---------|-----------|-------------------|-------|
 | 001 | 2026-12-05 | [001-bill-splitter](001-bill-splitter/) | [Open](https://shishirashree.github.io/daily-builds/001-bill-splitter/) | Settle shared trip/flat expenses from a CSV with the provably fewest transfers | Python (stdlib) |
+| 002 | 2026-12-06 | [002-statement-categorizer](002-statement-categorizer/) | [Open](https://shishirashree.github.io/daily-builds/002-statement-categorizer/) | Turn a cryptic bank/UPI statement CSV into categorised monthly spending with editable rules | Python (stdlib) |

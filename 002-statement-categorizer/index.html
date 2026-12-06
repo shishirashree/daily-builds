@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Statement Categorizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a private money tool for one person's bank statement
+   IDEA a pharmacy-label style printed summary: blocks of flat colour, black ruled rows, a passbook ledger below
+   PICTURE one wide strip of where the month's money went, cut into categories, then ranked bars
+   COLOUR white, black ink, emerald for money in and selection, pale pink for "needs a rule"
+   TYPE Schibsted Grotesk 800 + Schibsted Grotesk
+   LAYOUT laptop: title + month figures, strip full width, bars left / suggestions right, inputs, ledger; phone: stacked in that order */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0a0a0a,#eef5f1);--em:light-dark(#00a86b,#2fd394);--emd:light-dark(#007a4d,#2fd394);--pink:light-dark(#ffd6e0,#5a2232);--pinkink:light-dark(#7a1b35,#ffd6e0);--grey:light-dark(#5f6662,#a7b3ad);--rule:light-dark(#e2e6e4,#1d3328);--panel:light-dark(#f3f7f5,#0a2017)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1340px;margin:0 auto}
+header{display:grid;gap:16px 40px;grid-template-columns:minmax(0,1fr);align-items:end}
+@media(min-width:900px){header{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+h1{font-size:clamp(34px,5vw,50px);font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:0}
+.lede{margin:10px 0 0;color:var(--grey);max-width:58ch}
+.status{font-size:14px;color:var(--grey);margin-top:8px}
+.status b{color:var(--ink)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:4px solid var(--ink)}
+.figs div{padding:10px 12px 4px 0}
+.figs span{display:block;font-size:14px;color:var(--grey)}
+.figs b{font-size:clamp(19px,2.3vw,30px);font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.figs .in b{color:var(--emd)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button{min-height:40px;padding:6px 14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.strip{display:flex;height:clamp(84px,11vw,128px);gap:3px;margin-top:8px}
+.seg{background:var(--ink);color:var(--bg);border:0;padding:8px;text-align:left;font:600 13px/1.25 inherit;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;min-width:3px;transition:background .15s}
+.seg:nth-child(even){background:color-mix(in srgb,var(--ink) 72%,var(--bg))}
+.seg.unc{background:var(--pink);color:var(--pinkink)}
+.seg.on,.seg:hover{background:var(--em);color:#04140d}
+.seg small{font-weight:400;opacity:.85}
+.grid{display:grid;gap:40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+h2{font-size:21px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;line-height:1.2}
+.cats{border-top:2px solid var(--ink)}
+.cat{display:grid;grid-template-columns:minmax(7em,11em) minmax(0,1fr) max-content max-content;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule);width:100%;background:none;border-left:0;border-right:0;border-top:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cat:hover .name,.cat.on .name{color:var(--emd);font-weight:700}
+.track{height:14px;position:relative}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.cat.on .fill{background:var(--em)}
+.cat.unc .fill{background:var(--pinkink)}
+.amt{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;font-weight:700}
+.pct{font-variant-numeric:tabular-nums;color:var(--grey);font-size:14px;width:3.6em;text-align:right}
+.inlist{margin-top:22px}
+.inrow{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--rule)}
+.inrow .amt{color:var(--emd)}
+.note{font-size:14px;color:var(--grey);margin:10px 0 0}
+.box{background:var(--pink);color:var(--pinkink);padding:18px}
+.box h2{color:inherit}
+.box p{margin:0 0 10px;font-size:15px}
+.sug{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px 10px;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--pinkink) 25%,transparent)}
+.sug .meta{font-size:14px}
+.sug form{grid-column:1/-1;display:flex;gap:8px}
+.sug input{flex:1}
+.payees{margin-top:28px}
+.payees ol{margin:0;padding:0;list-style:none;border-top:2px solid var(--ink)}
+.payees li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:10px;padding:6px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.payees li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inputs{display:grid;gap:24px;grid-template-columns:minmax(0,1fr);background:var(--panel);padding:20px;border-top:4px solid var(--em)}
+@media(min-width:900px){.inputs{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+label{display:block;font-weight:700;font-size:15px;margin:0 0 6px}
+textarea{width:100%;min-height:280px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:12px;border:1px solid var(--grey);background:var(--bg);color:var(--ink);resize:vertical;white-space:pre;overflow-x:auto}
+input[type=text]{font-size:16px;font-family:inherit;padding:8px 10px;border:1px solid currentColor;background:var(--bg);color:var(--ink);min-height:44px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+button,.file{font:700 15px "Schibsted Grotesk",system-ui,sans-serif;min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+button:hover,.file:hover{background:var(--ink);color:var(--bg)}
+.box button{border-color:var(--pinkink);color:var(--pinkink);background:transparent}
+.box button:hover{background:var(--pinkink);color:var(--pink)}
+button:focus-visible,.file:focus-within,textarea:focus-visible,input:focus-visible,.seg:focus-visible,.cat:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.check{display:flex;gap:8px;align-items:center;font-weight:500;margin-top:10px}
+.check input{width:20px;height:20px}
+.error{margin-top:12px;padding:12px 14px;border-left:4px solid #d0103a;background:var(--bg);color:light-dark(#b00d31,#ff8aa3);font-weight:600}
+.help{font-size:14px;color:var(--grey);margin:10px 0 0}
+.help code{background:var(--bg);padding:1px 4px}
+.ledhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;border-top:2px solid var(--ink)}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:14px;color:var(--grey);font-weight:500}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
+td .narr{display:block;font-size:13px;color:var(--grey);overflow-wrap:anywhere}
+td.pos{color:var(--emd);font-weight:700}
+.tag{font-size:14px;white-space:nowrap}
+.tag.unc{background:var(--pink);color:var(--pinkink);padding:1px 6px}
+footer{color:var(--grey);font-size:14px;border-top:1px solid var(--rule)}
+footer a{color:var(--ink)}
+@media(max-width:600px){.cat{grid-template-columns:minmax(0,1fr) max-content;gap:2px 10px}.cat .track{grid-column:1/-1;grid-row:2}.cat .pct{display:none}.seg{font-size:0;padding:0}table{font-size:14px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--grey);font-size:13px}.stack td.desc{display:block}.stack td.desc::before{content:none}}
+@media(prefers-reduced-motion:reduce){.seg{transition:none}}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <div>
+      <h1>Where did the money go?</h1>
+      <p class="lede">Drop in a bank or UPI statement CSV. Every transaction is sorted with rules you can read and edit, and each month is summed up. Runs in your browser; nothing is uploaded.</p>
+      <div class="status" id="status" role="status">Loading the Python engine…</div>
+    </div>
+    <div>
+      <div class="tabs" id="tabs" role="group" aria-label="Month"></div>
+      <div class="figs"><div><span>Spent</span><b id="fSpent"></b></div><div class="in"><span>Money in</span><b id="fIn"></b></div><div><span>Net</span><b id="fNet"></b></div></div>
+    </div>
+  </header>
+  <div class="strip" id="strip" aria-label="Spending by category"></div>
+</div>
+
+<main class="band grid" style="padding-top:0">
+  <section>
+    <h2 id="catTitle">Spending by category</h2>
+    <div class="cats" id="cats"></div>
+    <div class="inlist" id="inlist"></div>
+    <p class="note" id="skipnote"></p>
+  </section>
+  <aside>
+    <div class="box" id="sugbox">
+      <h2 id="sugTitle">Needs a rule</h2>
+      <p>The biggest payees no rule caught. Name a category and the rule is added to your rules below.</p>
+      <div id="sugs"></div>
+    </div>
+    <div class="payees"><h2>Top payees</h2><ol id="payees"></ol></div>
+  </aside>
+</main>
+
+<section class="band" aria-labelledby="in-title" style="padding-top:0">
+  <h2 id="in-title">Your statement and rules</h2>
+  <div class="inputs">
+    <div>
+      <label for="stmt">Statement CSV (the sample is a made-up HDFC-style export)</label>
+      <textarea id="stmt" spellcheck="false">HDFC-style statement export -- MADE-UP SAMPLE DATA for spendsort, not a real account
+Account No :,XXXXXXXX4402
+Statement From :,01/09/26,To :,30/11/26
+
+Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance
+01/09/26,NEFT CR-HDFC0000240-ACME TECHNOLOGIES PVT LTD-SALARY SEP 2026,3351919132524790,01/09/26,,85000.00,127318.55
+02/09/26,IMPS-452187499831-PRIYA NAIR-ICIC-XXXXXXX4821-flat rent,4302939451303960,02/09/26,18000.00,,109318.55
+04/09/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-415313507023-PAYMENT FROM PHONE,2504582484337108,04/09/26,312.00,,109006.55
+05/09/26,ACH D- BAJAJ FINANCE LTD-97366946,7952999529146223,05/09/26,4250.00,,104756.55
+05/09/26,UPI-ZERODHA BROKING-zerodhabroking@hdfcbank-HDFC0MERUPI-408797323216-SIP,5797165893906983,05/09/26,5000.00,,99756.55
+05/09/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-488607863608-PAYMENT FROM PHONE,8017102714348684,05/09/26,520.00,,99236.55
+05/09/26,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-446287845144-RIDE,3969357863927947,05/09/26,402.00,,98834.55
+07/09/26,UPI-BESCOM-bescom@axisbank-UTIB0000100-476541790244-ELECTRICITY BILL,3008982276135869,07/09/26,1340.00,,97494.55
+07/09/26,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-424404015764-UPI,8309444266100306,07/09/26,612.00,,96882.55
+08/09/26,UPI-AIRTEL-airtel.payu@hdfcbank-HDFC0MERUPI-447648925713-RECHARGE,9871425839761585,08/09/26,299.00,,96583.55
+09/09/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-473404053465-PAYMENT FROM PHONE,8679799919209218,09/09/26,455.00,,96128.55
+10/09/26,UPI-RAMESH KUMAR-9845012345@ybl-YESB0YBLUPI-424886670375-milk,8260509908047623,10/09/26,1560.00,,94568.55
+12/09/26,UPI-NETFLIX-netflixupi.payu@hdfcbank-HDFC0MERUPI-406798022749-SUBSCRIPTION,8370886462603941,12/09/26,199.00,,94369.55
+13/09/26,ATW-512345XXXXXX7731-S1ANBG12-BANGALORE,7664184646549558,13/09/26,2000.00,,92369.55
+14/09/26,POS 416021XXXXXX7731 AMAZON PAY INDIA,3042290464278269,14/09/26,3499.00,,88870.55
+15/09/26,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-420866963147-ORDER,5662475621258033,15/09/26,610.00,,88260.55
+16/09/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-408365346217-PAYMENT FROM PHONE,4202621790155626,16/09/26,520.00,,87740.55
+16/09/26,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-477815325120-UPI,1261029777052661,16/09/26,1205.00,,86535.55
+18/09/26,UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-466680211233-dinner split,1251637794253094,18/09/26,800.00,,85735.55
+19/09/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-410385970331-PAYMENT FROM PHONE,3516781214526342,19/09/26,312.00,,85423.55
+20/09/26,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-479807365009-UPI,3334437012715917,20/09/26,894.00,,84529.55
+20/09/26,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-406718910659-RIDE,7237680619927300,20/09/26,243.00,,84286.55
+21/09/26,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-405244506512-ORDER,9615522311234601,21/09/26,415.00,,83871.55
+21/09/26,POS 416021XXXXXX7731 DMART AVENUE SUPERMARTS,5028268485462903,21/09/26,2310.00,,81561.55
+21/09/26,UPI-RAPIDO-rapido.bike@ybl-YESB0YBLUPI-464095692679-UPI,9439936331950623,21/09/26,88.00,,81473.55
+21/09/26,UPI-APOLLO PHARMACY-apollopharmacy@icici-ICIC0DC0099-437539522661-MEDICINES,9899454515997157,21/09/26,860.00,,80613.55
+25/09/26,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-492326397220-RIDE,9601880397225679,25/09/26,402.00,,80211.55
+25/09/26,UPI-SHREE GANESH STORES-q123456789@ybl-YESB0YBLUPI-433414113824-UPI,4284348496891978,25/09/26,340.00,,79871.55
+30/09/26,Interest paid till 30-SEP-2026,2985748410443163,30/09/26,,412.00,80283.55
+01/10/26,NEFT CR-HDFC0000240-ACME TECHNOLOGIES PVT LTD-SALARY OCT 2026,3043245230487689,01/10/26,,85000.00,165283.55
+02/10/26,IMPS-463262485792-PRIYA NAIR-ICIC-XXXXXXX4821-flat rent,2771770517858678,02/10/26,18000.00,,147283.55
+03/10/26,UPI-MAKEMYTRIP-makemytrip@icici-ICIC0DC0099-424447197686-FLIGHT BLR-DEL,2840833023571629,03/10/26,7420.00,,139863.55
+04/10/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-495950094914-PAYMENT FROM PHONE,6621092061227701,04/10/26,389.00,,139474.55
+04/10/26,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-418414379929-RIDE,9109258968745764,04/10/26,243.00,,139231.55
+05/10/26,ACH D- BAJAJ FINANCE LTD-48646352,8569972674569165,05/10/26,4250.00,,134981.55
+05/10/26,UPI-ZERODHA BROKING-zerodhabroking@hdfcbank-HDFC0MERUPI-413199297230-SIP,5318709883408436,05/10/26,5000.00,,129981.55
+05/10/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-463552167133-PAYMENT FROM PHONE,6881506350319427,05/10/26,248.00,,129733.55
+07/10/26,UPI-BESCOM-bescom@axisbank-UTIB0000100-458033309628-ELECTRICITY BILL,8202549963740686,07/10/26,1612.00,,128121.55
+08/10/26,UPI-AIRTEL-airtel.payu@hdfcbank-HDFC0MERUPI-418648987694-RECHARGE,1763617882693375,08/10/26,299.00,,127822.55
+09/10/26,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-453248565072-RIDE,6950027938368333,09/10/26,402.00,,127420.55
+11/10/26,SMS ALERT CHARGES QTR SEP26 INCL GST,9194540417712393,11/10/26,17.70,,127402.85
+12/10/26,UPI-NETFLIX-netflixupi.payu@hdfcbank-HDFC0MERUPI-468432874466-SUBSCRIPTION,8046359374304263,12/10/26,199.00,,127203.85
+13/10/26,POS 416021XXXXXX7731 DMART AVENUE SUPERMARTS,7756665217279857,13/10/26,2788.00,,124415.85
+15/10/26,UPI-RAPIDO-rapido.bike@ybl-YESB0YBLUPI-436719564817-UPI,5305735635081377,15/10/26,64.00,,124351.85
+15/10/26,ATW-512345XXXXXX7731-S1ANBG12-BANGALORE,2607983739320766,15/10/26,2000.00,,122351.85
+16/10/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-479706328442-PAYMENT FROM PHONE,8107897860667053,16/10/26,389.00,,121962.85
+16/10/26,UPI-SHREE GANESH STORES-q123456789@ybl-YESB0YBLUPI-451481484106-UPI,3995050930146885,16/10/26,780.00,,121182.85
+17/10/26,UPI-FLIPKART-flipkart@axisbank-UTIB0000100-402217639874-DIWALI ORDER,8213174607920387,17/10/26,12999.00,,108183.85
+18/10/26,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-411442446618-ORDER,9751914757383258,18/10/26,342.00,,107841.85
+20/10/26,UPI-RAMESH KUMAR-9845012345@ybl-YESB0YBLUPI-495685089869-milk,4565397186543994,20/10/26,1620.00,,106221.85
+20/10/26,UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-434178195293-dinner split,4615372315045999,20/10/26,650.00,,105571.85
+21/10/26,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-454617500498-UPI,9527991471365350,21/10/26,1205.00,,104366.85
+23/10/26,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-463659682213-UPI,7528402194252943,23/10/26,1205.00,,103161.85
+24/10/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-466977308621-PAYMENT FROM PHONE,2531255307553361,24/10/26,520.00,,102641.85
+24/10/26,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-449227606418-UPI,2144260862450831,24/10/26,894.00,,101747.85
+24/10/26,UPI-FLIPKART-flipkart@axisbank-UTIB0000100-472808375565-REFUND,2361440326643977,24/10/26,,2600.00,104347.85
+25/10/26,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-497629585935-ORDER,9150184018016646,25/10/26,610.00,,103737.85
+27/10/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-412197568766-PAYMENT FROM PHONE,8264324999540382,27/10/26,389.00,,103348.85
+27/10/26,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-421820930535-RIDE,2316620746511003,27/10/26,402.00,,102946.85
+29/10/26,UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-418733584181-trip share,8444546750255599,29/10/26,,3710.00,106656.85
+01/11/26,NEFT CR-HDFC0000240-ACME TECHNOLOGIES PVT LTD-SALARY NOV 2026,9829811074724859,01/11/26,,85000.00,191656.85
+02/11/26,IMPS-421831253034-PRIYA NAIR-ICIC-XXXXXXX4821-flat rent,6920146303448237,02/11/26,18000.00,,173656.85
+02/11/26,UPI-LIC OF INDIA-licofindia@hdfcbank-HDFC0MERUPI-475978261733-PREMIUM,4156190808628970,02/11/26,6200.00,,167456.85
+03/11/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-479928535799-PAYMENT FROM PHONE,5941888824664175,03/11/26,389.00,,167067.85
+04/11/26,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-483064897941-UPI,2179799806308703,04/11/26,612.00,,166455.85
+05/11/26,ACH D- BAJAJ FINANCE LTD-30306925,1128286470062258,05/11/26,4250.00,,162205.85
+05/11/26,UPI-ZERODHA BROKING-zerodhabroking@hdfcbank-HDFC0MERUPI-491190560374-SIP,9745003524466987,05/11/26,5000.00,,157205.85
+06/11/26,UPI-RAMESH KUMAR-9845012345@ybl-YESB0YBLUPI-468070665766-milk,6851750031647580,06/11/26,1590.00,,155615.85
+07/11/26,UPI-BESCOM-bescom@axisbank-UTIB0000100-401002170858-ELECTRICITY BILL,5743018725721337,07/11/26,1188.00,,154427.85
+07/11/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-421273393600-PAYMENT FROM PHONE,9409347321166869,07/11/26,276.00,,154151.85
+07/11/26,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-482497528604-RIDE,4907407225155464,07/11/26,402.00,,153749.85
+08/11/26,UPI-AIRTEL-airtel.payu@hdfcbank-HDFC0MERUPI-424005102687-RECHARGE,8851964663496883,08/11/26,299.00,,153450.85
+09/11/26,UPI-CULT FIT-cultfit@ybl-YESB0YBLUPI-403926226243-MEMBERSHIP,8441345209615604,09/11/26,1999.00,,151451.85
+10/11/26,ATW-512345XXXXXX7731-S1ANBG12-BANGALORE,2900900444036109,10/11/26,2000.00,,149451.85
+12/11/26,UPI-NETFLIX-netflixupi.payu@hdfcbank-HDFC0MERUPI-439783193797-SUBSCRIPTION,3268322673105106,12/11/26,199.00,,149252.85
+13/11/26,POS 416021XXXXXX7731 DMART AVENUE SUPERMARTS,3638807345708173,13/11/26,2310.00,,146942.85
+14/11/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-460361439845-PAYMENT FROM PHONE,3166585520039382,14/11/26,276.00,,146666.85
+14/11/26,UPI-RAPIDO-rapido.bike@ybl-YESB0YBLUPI-449831409679-UPI,6282155924063392,14/11/26,88.00,,146578.85
+15/11/26,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-423367314481-UPI,3336150076524802,15/11/26,612.00,,145966.85
+15/11/26,UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-413503881818-dinner split,4774131834893294,15/11/26,800.00,,145166.85
+15/11/26,UPI-SELF-me.saver@okhdfcbank-HDFC0000240-471975675946-to savings,2180608488132020,15/11/26,10000.00,,135166.85
+16/11/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-472409721010-PAYMENT FROM PHONE,9196704827830340,16/11/26,520.00,,134646.85
+17/11/26,UPI-SHREE GANESH STORES-q123456789@ybl-YESB0YBLUPI-466487790696-UPI,4186602623600666,17/11/26,515.00,,134131.85
+20/11/26,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-493007372738-PAYMENT FROM PHONE,5126750167526906,20/11/26,276.00,,133855.85
+20/11/26,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-414577634477-ORDER,6254341281182545,20/11/26,610.00,,133245.85
+20/11/26,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-486537365405-RIDE,9145181344197655,20/11/26,318.00,,132927.85
+20/11/26,UPI-CRED-cred.club@axisbank-UTIB0000100-494880167842-CC BILL,4788683065585716,20/11/26,8430.00,,124497.85
+21/11/26,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-483166071343-RIDE,9266097610419457,21/11/26,186.00,,124311.85
+23/11/26,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-409408596349-UPI,5518455395986252,23/11/26,894.00,,123417.85
+28/11/26,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-453224862115-ORDER,5790250601296765,28/11/26,610.00,,122807.85
+
+*** End of statement ***,,,,,,
+</textarea>
+      <div class="btns">
+        <label class="file">Open CSV file<input type="file" id="file" accept=".csv,.txt,text/csv,text/plain"></label>
+        <button type="button" id="reset">Restore sample</button>
+      </div>
+      <p class="help" id="cols"></p>
+    </div>
+    <div>
+      <label for="rules">Your rules, checked first</label>
+      <textarea id="rules" spellcheck="false"># SAMPLE personal rules (checked before the built-in ones). Edit freely.
+# 'Category: term, term' -- see README for the full syntax.
+Rent &amp; housing (out): payee=Priya Nair, payee=Rahul Sharma &amp; amount&gt;=10000
+Groceries: payee=Ramesh Kumar
+Friends &amp; splits: payee=Ankit Verma
+Own accounts (skip): vpa=me.saver@okhdfcbank
+</textarea>
+      <label class="check"><input type="checkbox" id="defaults" checked> Also use the ~150 built-in rules for Indian merchants</label>
+      <p class="help"><code>Category: word, word</code> · <code>payee=Name</code> · <code>vpa=id@bank</code> · <code>channel=ATM</code> · <code>amount&gt;=10000</code> · <code>re:regex</code>, join with <code>&amp;</code>. Add <code>(in)</code>, <code>(out)</code> or <code>(skip)</code> after the category name.</p>
+    </div>
+  </div>
+  <div id="err" class="error" hidden></div>
+</section>
+
+<section class="band" style="padding-top:0" aria-labelledby="led-title">
+  <div class="ledhead">
+    <h2 id="led-title">Transactions</h2>
+    <div class="btns" style="margin:0 0 10px"><button type="button" id="clear" hidden>Show all categories</button><button type="button" id="copy">Copy as CSV</button><a class="file" id="dl" download="categorized.csv" href="#">Download CSV</a></div>
+  </div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Payee and narration</th><th>Category</th><th class="n">Amount</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<footer class="band">Day 002 of <a href="https://github.com/shishirashree/daily-builds">Daily Build</a>. The same Python package as the command-line tool runs here via Pyodide. <a href="https://github.com/shishirashree/daily-builds/tree/main/002-statement-categorizer">Source and README</a>.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/pyodide@0.26.4/pyodide.js"></script>
+<script>
+{
+const SAMPLE_RESULT = {"months": [{"month": "2026-09", "spent": {"Rent & housing": 1800000, "Groceries": 658100, "Investments": 500000, "EMI & loans": 425000, "Shopping": 349900, "Food & dining": 314400, "Cash withdrawal": 200000, "Bills & utilities": 163900, "Transport": 113500, "Health": 86000, "Friends & splits": 80000, "Uncategorized": 34000, "Subscriptions": 19900}, "received": {"Salary": 8500000, "Interest": 41200}, "skipped": 0, "total_spent": 4744700, "total_received": 8541200, "count": 29}, {"month": "2026-10", "spent": {"Rent & housing": 1800000, "Shopping": 1039900, "Groceries": 771200, "Travel": 742000, "Investments": 500000, "EMI & loans": 425000, "Food & dining": 288700, "Cash withdrawal": 200000, "Bills & utilities": 191100, "Transport": 111100, "Uncategorized": 78000, "Subscriptions": 19900, "Fees & charges": 1770, "Friends & splits": -306000}, "received": {"Salary": 8500000}, "skipped": 0, "total_spent": 5862670, "total_received": 8500000, "count": 31}, {"month": "2026-11", "spent": {"Rent & housing": 1800000, "Credit card bill": 843000, "Insurance": 620000, "Groceries": 601800, "Investments": 500000, "EMI & loans": 425000, "Food & dining": 295700, "Cash withdrawal": 200000, "Health": 199900, "Bills & utilities": 148700, "Transport": 99400, "Friends & splits": 80000, "Uncategorized": 51500, "Subscriptions": 19900}, "received": {"Salary": 8500000}, "skipped": 1000000, "total_spent": 5884900, "total_received": 8500000, "count": 30}], "transactions": [{"line": 6, "date": "2026-09-01", "description": "NEFT CR-HDFC0000240-ACME TECHNOLOGIES PVT LTD-SALARY SEP 2026", "amount": 8500000, "payee": "Acme Technologies Pvt Ltd", "vpa": "", "channel": "NEFT", "category": "Salary", "rule": "salary (built-in, line 2)"}, {"line": 7, "date": "2026-09-02", "description": "IMPS-452187499831-PRIYA NAIR-ICIC-XXXXXXX4821-flat rent", "amount": -1800000, "payee": "Priya Nair", "vpa": "", "channel": "IMPS", "category": "Rent & housing", "rule": "payee=Priya Nair (yours, line 3)"}, {"line": 8, "date": "2026-09-04", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-415313507023-PAYMENT FROM PHONE", "amount": -31200, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 9, "date": "2026-09-05", "description": "ACH D- BAJAJ FINANCE LTD-97366946", "amount": -425000, "payee": "Bajaj Finance Ltd", "vpa": "", "channel": "AUTODEBIT", "category": "EMI & loans", "rule": "bajaj finance (built-in, line 9)"}, {"line": 10, "date": "2026-09-05", "description": "UPI-ZERODHA BROKING-zerodhabroking@hdfcbank-HDFC0MERUPI-408797323216-SIP", "amount": -500000, "payee": "Zerodha Broking", "vpa": "zerodhabroking@hdfcbank", "channel": "UPI", "category": "Investments", "rule": "zerodha (built-in, line 12)"}, {"line": 11, "date": "2026-09-05", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-488607863608-PAYMENT FROM PHONE", "amount": -52000, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 12, "date": "2026-09-05", "description": "UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-446287845144-RIDE", "amount": -40200, "payee": "Uber India", "vpa": "uber.rides@icici", "channel": "UPI", "category": "Transport", "rule": "uber (built-in, line 18)"}, {"line": 13, "date": "2026-09-07", "description": "UPI-BESCOM-bescom@axisbank-UTIB0000100-476541790244-ELECTRICITY BILL", "amount": -134000, "payee": "Bescom", "vpa": "bescom@axisbank", "channel": "UPI", "category": "Bills & utilities", "rule": "electricity (built-in, line 15)"}, {"line": 14, "date": "2026-09-07", "description": "UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-424404015764-UPI", "amount": -61200, "payee": "Blinkit", "vpa": "blinkit.payu@hdfcbank", "channel": "UPI", "category": "Groceries", "rule": "blinkit (built-in, line 17)"}, {"line": 15, "date": "2026-09-08", "description": "UPI-AIRTEL-airtel.payu@hdfcbank-HDFC0MERUPI-447648925713-RECHARGE", "amount": -29900, "payee": "Airtel", "vpa": "airtel.payu@hdfcbank", "channel": "UPI", "category": "Bills & utilities", "rule": "airtel (built-in, line 15)"}, {"line": 16, "date": "2026-09-09", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-473404053465-PAYMENT FROM PHONE", "amount": -45500, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 17, "date": "2026-09-10", "description": "UPI-RAMESH KUMAR-9845012345@ybl-YESB0YBLUPI-424886670375-milk", "amount": -156000, "payee": "Ramesh Kumar", "vpa": "9845012345@ybl", "channel": "UPI", "category": "Groceries", "rule": "payee=Ramesh Kumar (yours, line 4)"}, {"line": 18, "date": "2026-09-12", "description": "UPI-NETFLIX-netflixupi.payu@hdfcbank-HDFC0MERUPI-406798022749-SUBSCRIPTION", "amount": -19900, "payee": "Netflix", "vpa": "netflixupi.payu@hdfcbank", "channel": "UPI", "category": "Subscriptions", "rule": "netflix (built-in, line 14)"}, {"line": 19, "date": "2026-09-13", "description": "ATW-512345XXXXXX7731-S1ANBG12-BANGALORE", "amount": -200000, "payee": "ATM withdrawal", "vpa": "", "channel": "ATM", "category": "Cash withdrawal", "rule": "channel=ATM (built-in, line 8)"}, {"line": 20, "date": "2026-09-14", "description": "POS 416021XXXXXX7731 AMAZON PAY INDIA", "amount": -349900, "payee": "Amazon Pay India", "vpa": "", "channel": "CARD", "category": "Shopping", "rule": "amazon (built-in, line 20)"}, {"line": 21, "date": "2026-09-15", "description": "UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-420866963147-ORDER", "amount": -61000, "payee": "Zomato Ltd", "vpa": "zomato@hdfcbank", "channel": "UPI", "category": "Food & dining", "rule": "zomato (built-in, line 16)"}, {"line": 22, "date": "2026-09-16", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-408365346217-PAYMENT FROM PHONE", "amount": -52000, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 23, "date": "2026-09-16", "description": "UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-477815325120-UPI", "amount": -120500, "payee": "Blinkit", "vpa": "blinkit.payu@hdfcbank", "channel": "UPI", "category": "Groceries", "rule": "blinkit (built-in, line 17)"}, {"line": 24, "date": "2026-09-18", "description": "UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-466680211233-dinner split", "amount": -80000, "payee": "Ankit Verma", "vpa": "ankit.v@okaxis", "channel": "UPI", "category": "Friends & splits", "rule": "payee=Ankit Verma (yours, line 5)"}, {"line": 25, "date": "2026-09-19", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-410385970331-PAYMENT FROM PHONE", "amount": -31200, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 26, "date": "2026-09-20", "description": "UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-479807365009-UPI", "amount": -89400, "payee": "Blinkit", "vpa": "blinkit.payu@hdfcbank", "channel": "UPI", "category": "Groceries", "rule": "blinkit (built-in, line 17)"}, {"line": 27, "date": "2026-09-20", "description": "UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-406718910659-RIDE", "amount": -24300, "payee": "Uber India", "vpa": "uber.rides@icici", "channel": "UPI", "category": "Transport", "rule": "uber (built-in, line 18)"}, {"line": 28, "date": "2026-09-21", "description": "UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-405244506512-ORDER", "amount": -41500, "payee": "Zomato Ltd", "vpa": "zomato@hdfcbank", "channel": "UPI", "category": "Food & dining", "rule": "zomato (built-in, line 16)"}, {"line": 29, "date": "2026-09-21", "description": "POS 416021XXXXXX7731 DMART AVENUE SUPERMARTS", "amount": -231000, "payee": "Dmart Avenue Supermarts", "vpa": "", "channel": "CARD", "category": "Groceries", "rule": "dmart (built-in, line 17)"}, {"line": 30, "date": "2026-09-21", "description": "UPI-RAPIDO-rapido.bike@ybl-YESB0YBLUPI-464095692679-UPI", "amount": -8800, "payee": "Rapido", "vpa": "rapido.bike@ybl", "channel": "UPI", "category": "Transport", "rule": "rapido (built-in, line 18)"}, {"line": 31, "date": "2026-09-21", "description": "UPI-APOLLO PHARMACY-apollopharmacy@icici-ICIC0DC0099-437539522661-MEDICINES", "amount": -86000, "payee": "Apollo Pharmacy", "vpa": "apollopharmacy@icici", "channel": "UPI", "category": "Health", "rule": "apollo (built-in, line 21)"}, {"line": 32, "date": "2026-09-25", "description": "UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-492326397220-RIDE", "amount": -40200, "payee": "Uber India", "vpa": "uber.rides@icici", "channel": "UPI", "category": "Transport", "rule": "uber (built-in, line 18)"}, {"line": 33, "date": "2026-09-25", "description": "UPI-SHREE GANESH STORES-q123456789@ybl-YESB0YBLUPI-433414113824-UPI", "amount": -34000, "payee": "Shree Ganesh Stores", "vpa": "q123456789@ybl", "channel": "UPI", "category": "Uncategorized", "rule": ""}, {"line": 34, "date": "2026-09-30", "description": "Interest paid till 30-SEP-2026", "amount": 41200, "payee": "Interest paid till", "vpa": "", "channel": "INTEREST", "category": "Interest", "rule": "channel=INTEREST (built-in, line 3)"}, {"line": 35, "date": "2026-10-01", "description": "NEFT CR-HDFC0000240-ACME TECHNOLOGIES PVT LTD-SALARY OCT 2026", "amount": 8500000, "payee": "Acme Technologies Pvt Ltd", "vpa": "", "channel": "NEFT", "category": "Salary", "rule": "salary (built-in, line 2)"}, {"line": 36, "date": "2026-10-02", "description": "IMPS-463262485792-PRIYA NAIR-ICIC-XXXXXXX4821-flat rent", "amount": -1800000, "payee": "Priya Nair", "vpa": "", "channel": "IMPS", "category": "Rent & housing", "rule": "payee=Priya Nair (yours, line 3)"}, {"line": 37, "date": "2026-10-03", "description": "UPI-MAKEMYTRIP-makemytrip@icici-ICIC0DC0099-424447197686-FLIGHT BLR-DEL", "amount": -742000, "payee": "Makemytrip", "vpa": "makemytrip@icici", "channel": "UPI", "category": "Travel", "rule": "makemytrip (built-in, line 19)"}, {"line": 38, "date": "2026-10-04", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-495950094914-PAYMENT FROM PHONE", "amount": -38900, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 39, "date": "2026-10-04", "description": "UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-418414379929-RIDE", "amount": -24300, "payee": "Uber India", "vpa": "uber.rides@icici", "channel": "UPI", "category": "Transport", "rule": "uber (built-in, line 18)"}, {"line": 40, "date": "2026-10-05", "description": "ACH D- BAJAJ FINANCE LTD-48646352", "amount": -425000, "payee": "Bajaj Finance Ltd", "vpa": "", "channel": "AUTODEBIT", "category": "EMI & loans", "rule": "bajaj finance (built-in, line 9)"}, {"line": 41, "date": "2026-10-05", "description": "UPI-ZERODHA BROKING-zerodhabroking@hdfcbank-HDFC0MERUPI-413199297230-SIP", "amount": -500000, "payee": "Zerodha Broking", "vpa": "zerodhabroking@hdfcbank", "channel": "UPI", "category": "Investments", "rule": "zerodha (built-in, line 12)"}, {"line": 42, "date": "2026-10-05", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-463552167133-PAYMENT FROM PHONE", "amount": -24800, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 43, "date": "2026-10-07", "description": "UPI-BESCOM-bescom@axisbank-UTIB0000100-458033309628-ELECTRICITY BILL", "amount": -161200, "payee": "Bescom", "vpa": "bescom@axisbank", "channel": "UPI", "category": "Bills & utilities", "rule": "electricity (built-in, line 15)"}, {"line": 44, "date": "2026-10-08", "description": "UPI-AIRTEL-airtel.payu@hdfcbank-HDFC0MERUPI-418648987694-RECHARGE", "amount": -29900, "payee": "Airtel", "vpa": "airtel.payu@hdfcbank", "channel": "UPI", "category": "Bills & utilities", "rule": "airtel (built-in, line 15)"}, {"line": 45, "date": "2026-10-09", "description": "UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-453248565072-RIDE", "amount": -40200, "payee": "Uber India", "vpa": "uber.rides@icici", "channel": "UPI", "category": "Transport", "rule": "uber (built-in, line 18)"}, {"line": 46, "date": "2026-10-11", "description": "SMS ALERT CHARGES QTR SEP26 INCL GST", "amount": -1770, "payee": "Sms Alert Charges Qtr Incl Gst", "vpa": "", "channel": "OTHER", "category": "Fees & charges", "rule": "charges (built-in, line 23)"}, {"line": 47, "date": "2026-10-12", "description": "UPI-NETFLIX-netflixupi.payu@hdfcbank-HDFC0MERUPI-468432874466-SUBSCRIPTION", "amount": -19900, "payee": "Netflix", "vpa": "netflixupi.payu@hdfcbank", "channel": "UPI", "category": "Subscriptions", "rule": "netflix (built-in, line 14)"}, {"line": 48, "date": "2026-10-13", "description": "POS 416021XXXXXX7731 DMART AVENUE SUPERMARTS", "amount": -278800, "payee": "Dmart Avenue Supermarts", "vpa": "", "channel": "CARD", "category": "Groceries", "rule": "dmart (built-in, line 17)"}, {"line": 49, "date": "2026-10-15", "description": "UPI-RAPIDO-rapido.bike@ybl-YESB0YBLUPI-436719564817-UPI", "amount": -6400, "payee": "Rapido", "vpa": "rapido.bike@ybl", "channel": "UPI", "category": "Transport", "rule": "rapido (built-in, line 18)"}, {"line": 50, "date": "2026-10-15", "description": "ATW-512345XXXXXX7731-S1ANBG12-BANGALORE", "amount": -200000, "payee": "ATM withdrawal", "vpa": "", "channel": "ATM", "category": "Cash withdrawal", "rule": "channel=ATM (built-in, line 8)"}, {"line": 51, "date": "2026-10-16", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-479706328442-PAYMENT FROM PHONE", "amount": -38900, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 52, "date": "2026-10-16", "description": "UPI-SHREE GANESH STORES-q123456789@ybl-YESB0YBLUPI-451481484106-UPI", "amount": -78000, "payee": "Shree Ganesh Stores", "vpa": "q123456789@ybl", "channel": "UPI", "category": "Uncategorized", "rule": ""}, {"line": 53, "date": "2026-10-17", "description": "UPI-FLIPKART-flipkart@axisbank-UTIB0000100-402217639874-DIWALI ORDER", "amount": -1299900, "payee": "Flipkart", "vpa": "flipkart@axisbank", "channel": "UPI", "category": "Shopping", "rule": "flipkart (built-in, line 20)"}, {"line": 54, "date": "2026-10-18", "description": "UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-411442446618-ORDER", "amount": -34200, "payee": "Zomato Ltd", "vpa": "zomato@hdfcbank", "channel": "UPI", "category": "Food & dining", "rule": "zomato (built-in, line 16)"}, {"line": 55, "date": "2026-10-20", "description": "UPI-RAMESH KUMAR-9845012345@ybl-YESB0YBLUPI-495685089869-milk", "amount": -162000, "payee": "Ramesh Kumar", "vpa": "9845012345@ybl", "channel": "UPI", "category": "Groceries", "rule": "payee=Ramesh Kumar (yours, line 4)"}, {"line": 56, "date": "2026-10-20", "description": "UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-434178195293-dinner split", "amount": -65000, "payee": "Ankit Verma", "vpa": "ankit.v@okaxis", "channel": "UPI", "category": "Friends & splits", "rule": "payee=Ankit Verma (yours, line 5)"}, {"line": 57, "date": "2026-10-21", "description": "UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-454617500498-UPI", "amount": -120500, "payee": "Blinkit", "vpa": "blinkit.payu@hdfcbank", "channel": "UPI", "category": "Groceries", "rule": "blinkit (built-in, line 17)"}, {"line": 58, "date": "2026-10-23", "description": "UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-463659682213-UPI", "amount": -120500, "payee": "Blinkit", "vpa": "blinkit.payu@hdfcbank", "channel": "UPI", "category": "Groceries", "rule": "blinkit (built-in, line 17)"}, {"line": 59, "date": "2026-10-24", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-466977308621-PAYMENT FROM PHONE", "amount": -52000, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 60, "date": "2026-10-24", "description": "UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-449227606418-UPI", "amount": -89400, "payee": "Blinkit", "vpa": "blinkit.payu@hdfcbank", "channel": "UPI", "category": "Groceries", "rule": "blinkit (built-in, line 17)"}, {"line": 61, "date": "2026-10-24", "description": "UPI-FLIPKART-flipkart@axisbank-UTIB0000100-472808375565-REFUND", "amount": 260000, "payee": "Flipkart", "vpa": "flipkart@axisbank", "channel": "UPI", "category": "Shopping", "rule": "flipkart (built-in, line 20)"}, {"line": 62, "date": "2026-10-25", "description": "UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-497629585935-ORDER", "amount": -61000, "payee": "Zomato Ltd", "vpa": "zomato@hdfcbank", "channel": "UPI", "category": "Food & dining", "rule": "zomato (built-in, line 16)"}, {"line": 63, "date": "2026-10-27", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-412197568766-PAYMENT FROM PHONE", "amount": -38900, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 64, "date": "2026-10-27", "description": "UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-421820930535-RIDE", "amount": -40200, "payee": "Uber India", "vpa": "uber.rides@icici", "channel": "UPI", "category": "Transport", "rule": "uber (built-in, line 18)"}, {"line": 65, "date": "2026-10-29", "description": "UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-418733584181-trip share", "amount": 371000, "payee": "Ankit Verma", "vpa": "ankit.v@okaxis", "channel": "UPI", "category": "Friends & splits", "rule": "payee=Ankit Verma (yours, line 5)"}, {"line": 66, "date": "2026-11-01", "description": "NEFT CR-HDFC0000240-ACME TECHNOLOGIES PVT LTD-SALARY NOV 2026", "amount": 8500000, "payee": "Acme Technologies Pvt Ltd", "vpa": "", "channel": "NEFT", "category": "Salary", "rule": "salary (built-in, line 2)"}, {"line": 67, "date": "2026-11-02", "description": "IMPS-421831253034-PRIYA NAIR-ICIC-XXXXXXX4821-flat rent", "amount": -1800000, "payee": "Priya Nair", "vpa": "", "channel": "IMPS", "category": "Rent & housing", "rule": "payee=Priya Nair (yours, line 3)"}, {"line": 68, "date": "2026-11-02", "description": "UPI-LIC OF INDIA-licofindia@hdfcbank-HDFC0MERUPI-475978261733-PREMIUM", "amount": -620000, "payee": "Lic Of India", "vpa": "licofindia@hdfcbank", "channel": "UPI", "category": "Insurance", "rule": "lic (built-in, line 13)"}, {"line": 69, "date": "2026-11-03", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-479928535799-PAYMENT FROM PHONE", "amount": -38900, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 70, "date": "2026-11-04", "description": "UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-483064897941-UPI", "amount": -61200, "payee": "Blinkit", "vpa": "blinkit.payu@hdfcbank", "channel": "UPI", "category": "Groceries", "rule": "blinkit (built-in, line 17)"}, {"line": 71, "date": "2026-11-05", "description": "ACH D- BAJAJ FINANCE LTD-30306925", "amount": -425000, "payee": "Bajaj Finance Ltd", "vpa": "", "channel": "AUTODEBIT", "category": "EMI & loans", "rule": "bajaj finance (built-in, line 9)"}, {"line": 72, "date": "2026-11-05", "description": "UPI-ZERODHA BROKING-zerodhabroking@hdfcbank-HDFC0MERUPI-491190560374-SIP", "amount": -500000, "payee": "Zerodha Broking", "vpa": "zerodhabroking@hdfcbank", "channel": "UPI", "category": "Investments", "rule": "zerodha (built-in, line 12)"}, {"line": 73, "date": "2026-11-06", "description": "UPI-RAMESH KUMAR-9845012345@ybl-YESB0YBLUPI-468070665766-milk", "amount": -159000, "payee": "Ramesh Kumar", "vpa": "9845012345@ybl", "channel": "UPI", "category": "Groceries", "rule": "payee=Ramesh Kumar (yours, line 4)"}, {"line": 74, "date": "2026-11-07", "description": "UPI-BESCOM-bescom@axisbank-UTIB0000100-401002170858-ELECTRICITY BILL", "amount": -118800, "payee": "Bescom", "vpa": "bescom@axisbank", "channel": "UPI", "category": "Bills & utilities", "rule": "electricity (built-in, line 15)"}, {"line": 75, "date": "2026-11-07", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-421273393600-PAYMENT FROM PHONE", "amount": -27600, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 76, "date": "2026-11-07", "description": "UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-482497528604-RIDE", "amount": -40200, "payee": "Uber India", "vpa": "uber.rides@icici", "channel": "UPI", "category": "Transport", "rule": "uber (built-in, line 18)"}, {"line": 77, "date": "2026-11-08", "description": "UPI-AIRTEL-airtel.payu@hdfcbank-HDFC0MERUPI-424005102687-RECHARGE", "amount": -29900, "payee": "Airtel", "vpa": "airtel.payu@hdfcbank", "channel": "UPI", "category": "Bills & utilities", "rule": "airtel (built-in, line 15)"}, {"line": 78, "date": "2026-11-09", "description": "UPI-CULT FIT-cultfit@ybl-YESB0YBLUPI-403926226243-MEMBERSHIP", "amount": -199900, "payee": "Cult Fit", "vpa": "cultfit@ybl", "channel": "UPI", "category": "Health", "rule": "cult fit (built-in, line 21)"}, {"line": 79, "date": "2026-11-10", "description": "ATW-512345XXXXXX7731-S1ANBG12-BANGALORE", "amount": -200000, "payee": "ATM withdrawal", "vpa": "", "channel": "ATM", "category": "Cash withdrawal", "rule": "channel=ATM (built-in, line 8)"}, {"line": 80, "date": "2026-11-12", "description": "UPI-NETFLIX-netflixupi.payu@hdfcbank-HDFC0MERUPI-439783193797-SUBSCRIPTION", "amount": -19900, "payee": "Netflix", "vpa": "netflixupi.payu@hdfcbank", "channel": "UPI", "category": "Subscriptions", "rule": "netflix (built-in, line 14)"}, {"line": 81, "date": "2026-11-13", "description": "POS 416021XXXXXX7731 DMART AVENUE SUPERMARTS", "amount": -231000, "payee": "Dmart Avenue Supermarts", "vpa": "", "channel": "CARD", "category": "Groceries", "rule": "dmart (built-in, line 17)"}, {"line": 82, "date": "2026-11-14", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-460361439845-PAYMENT FROM PHONE", "amount": -27600, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 83, "date": "2026-11-14", "description": "UPI-RAPIDO-rapido.bike@ybl-YESB0YBLUPI-449831409679-UPI", "amount": -8800, "payee": "Rapido", "vpa": "rapido.bike@ybl", "channel": "UPI", "category": "Transport", "rule": "rapido (built-in, line 18)"}, {"line": 84, "date": "2026-11-15", "description": "UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-423367314481-UPI", "amount": -61200, "payee": "Blinkit", "vpa": "blinkit.payu@hdfcbank", "channel": "UPI", "category": "Groceries", "rule": "blinkit (built-in, line 17)"}, {"line": 85, "date": "2026-11-15", "description": "UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-413503881818-dinner split", "amount": -80000, "payee": "Ankit Verma", "vpa": "ankit.v@okaxis", "channel": "UPI", "category": "Friends & splits", "rule": "payee=Ankit Verma (yours, line 5)"}, {"line": 86, "date": "2026-11-15", "description": "UPI-SELF-me.saver@okhdfcbank-HDFC0000240-471975675946-to savings", "amount": -1000000, "payee": "Self", "vpa": "me.saver@okhdfcbank", "channel": "UPI", "category": "Own accounts", "rule": "vpa=me.saver@okhdfcbank (yours, line 6)"}, {"line": 87, "date": "2026-11-16", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-472409721010-PAYMENT FROM PHONE", "amount": -52000, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 88, "date": "2026-11-17", "description": "UPI-SHREE GANESH STORES-q123456789@ybl-YESB0YBLUPI-466487790696-UPI", "amount": -51500, "payee": "Shree Ganesh Stores", "vpa": "q123456789@ybl", "channel": "UPI", "category": "Uncategorized", "rule": ""}, {"line": 89, "date": "2026-11-20", "description": "UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-493007372738-PAYMENT FROM PHONE", "amount": -27600, "payee": "Swiggy", "vpa": "swiggy.stores@axisbank", "channel": "UPI", "category": "Food & dining", "rule": "swiggy (built-in, line 16)"}, {"line": 90, "date": "2026-11-20", "description": "UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-414577634477-ORDER", "amount": -61000, "payee": "Zomato Ltd", "vpa": "zomato@hdfcbank", "channel": "UPI", "category": "Food & dining", "rule": "zomato (built-in, line 16)"}, {"line": 91, "date": "2026-11-20", "description": "UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-486537365405-RIDE", "amount": -31800, "payee": "Uber India", "vpa": "uber.rides@icici", "channel": "UPI", "category": "Transport", "rule": "uber (built-in, line 18)"}, {"line": 92, "date": "2026-11-20", "description": "UPI-CRED-cred.club@axisbank-UTIB0000100-494880167842-CC BILL", "amount": -843000, "payee": "Cred", "vpa": "cred.club@axisbank", "channel": "UPI", "category": "Credit card bill", "rule": "cred (built-in, line 10)"}, {"line": 93, "date": "2026-11-21", "description": "UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-483166071343-RIDE", "amount": -18600, "payee": "Uber India", "vpa": "uber.rides@icici", "channel": "UPI", "category": "Transport", "rule": "uber (built-in, line 18)"}, {"line": 94, "date": "2026-11-23", "description": "UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-409408596349-UPI", "amount": -89400, "payee": "Blinkit", "vpa": "blinkit.payu@hdfcbank", "channel": "UPI", "category": "Groceries", "rule": "blinkit (built-in, line 17)"}, {"line": 95, "date": "2026-11-28", "description": "UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-453224862115-ORDER", "amount": -61000, "payee": "Zomato Ltd", "vpa": "zomato@hdfcbank", "channel": "UPI", "category": "Food & dining", "rule": "zomato (built-in, line 16)"}], "suggestions": [{"payee": "Shree Ganesh Stores", "count": 3, "total": 163500, "rule": "Category name here: payee=Shree Ganesh Stores"}], "top_payees": [{"payee": "Priya Nair", "total": 5400000, "count": 3}, {"payee": "Zerodha Broking", "total": 1500000, "count": 3}, {"payee": "Flipkart", "total": 1299900, "count": 1}, {"payee": "Bajaj Finance Ltd", "total": 1275000, "count": 3}, {"payee": "Cred", "total": 843000, "count": 1}, {"payee": "Blinkit", "total": 813300, "count": 9}, {"payee": "Makemytrip", "total": 742000, "count": 1}, {"payee": "Dmart Avenue Supermarts", "total": 740800, "count": 3}], "flags": {"Rent & housing": "out", "Groceries": "", "Friends & splits": "", "Own accounts": "skip", "Salary": "in", "Interest": "in", "Cashback & rewards": "in", "Dividends": "in", "Cash withdrawal": "", "EMI & loans": "out", "Credit card bill": "out", "Investments": "out", "Insurance": "out", "Subscriptions": "", "Bills & utilities": "", "Food & dining": "", "Transport": "", "Travel": "", "Shopping": "", "Health": "", "Education": "", "Fees & charges": "out"}, "columns": {"date": "Date", "desc": "Narration", "debit": "Withdrawal Amt.", "credit": "Deposit Amt."}, "skipped": 1, "csv": "date,description,payee,upi_id,channel,amount,category,matched_rule\n2026-09-01,NEFT CR-HDFC0000240-ACME TECHNOLOGIES PVT LTD-SALARY SEP 2026,Acme Technologies Pvt Ltd,,NEFT,85000.00,Salary,\"salary (built-in, line 2)\"\n2026-09-02,IMPS-452187499831-PRIYA NAIR-ICIC-XXXXXXX4821-flat rent,Priya Nair,,IMPS,-18000.00,Rent & housing,\"payee=Priya Nair (yours, line 3)\"\n2026-09-04,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-415313507023-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-312.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-09-05,ACH D- BAJAJ FINANCE LTD-97366946,Bajaj Finance Ltd,,AUTODEBIT,-4250.00,EMI & loans,\"bajaj finance (built-in, line 9)\"\n2026-09-05,UPI-ZERODHA BROKING-zerodhabroking@hdfcbank-HDFC0MERUPI-408797323216-SIP,Zerodha Broking,zerodhabroking@hdfcbank,UPI,-5000.00,Investments,\"zerodha (built-in, line 12)\"\n2026-09-05,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-488607863608-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-520.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-09-05,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-446287845144-RIDE,Uber India,uber.rides@icici,UPI,-402.00,Transport,\"uber (built-in, line 18)\"\n2026-09-07,UPI-BESCOM-bescom@axisbank-UTIB0000100-476541790244-ELECTRICITY BILL,Bescom,bescom@axisbank,UPI,-1340.00,Bills & utilities,\"electricity (built-in, line 15)\"\n2026-09-07,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-424404015764-UPI,Blinkit,blinkit.payu@hdfcbank,UPI,-612.00,Groceries,\"blinkit (built-in, line 17)\"\n2026-09-08,UPI-AIRTEL-airtel.payu@hdfcbank-HDFC0MERUPI-447648925713-RECHARGE,Airtel,airtel.payu@hdfcbank,UPI,-299.00,Bills & utilities,\"airtel (built-in, line 15)\"\n2026-09-09,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-473404053465-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-455.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-09-10,UPI-RAMESH KUMAR-9845012345@ybl-YESB0YBLUPI-424886670375-milk,Ramesh Kumar,9845012345@ybl,UPI,-1560.00,Groceries,\"payee=Ramesh Kumar (yours, line 4)\"\n2026-09-12,UPI-NETFLIX-netflixupi.payu@hdfcbank-HDFC0MERUPI-406798022749-SUBSCRIPTION,Netflix,netflixupi.payu@hdfcbank,UPI,-199.00,Subscriptions,\"netflix (built-in, line 14)\"\n2026-09-13,ATW-512345XXXXXX7731-S1ANBG12-BANGALORE,ATM withdrawal,,ATM,-2000.00,Cash withdrawal,\"channel=ATM (built-in, line 8)\"\n2026-09-14,POS 416021XXXXXX7731 AMAZON PAY INDIA,Amazon Pay India,,CARD,-3499.00,Shopping,\"amazon (built-in, line 20)\"\n2026-09-15,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-420866963147-ORDER,Zomato Ltd,zomato@hdfcbank,UPI,-610.00,Food & dining,\"zomato (built-in, line 16)\"\n2026-09-16,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-408365346217-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-520.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-09-16,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-477815325120-UPI,Blinkit,blinkit.payu@hdfcbank,UPI,-1205.00,Groceries,\"blinkit (built-in, line 17)\"\n2026-09-18,UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-466680211233-dinner split,Ankit Verma,ankit.v@okaxis,UPI,-800.00,Friends & splits,\"payee=Ankit Verma (yours, line 5)\"\n2026-09-19,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-410385970331-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-312.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-09-20,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-479807365009-UPI,Blinkit,blinkit.payu@hdfcbank,UPI,-894.00,Groceries,\"blinkit (built-in, line 17)\"\n2026-09-20,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-406718910659-RIDE,Uber India,uber.rides@icici,UPI,-243.00,Transport,\"uber (built-in, line 18)\"\n2026-09-21,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-405244506512-ORDER,Zomato Ltd,zomato@hdfcbank,UPI,-415.00,Food & dining,\"zomato (built-in, line 16)\"\n2026-09-21,POS 416021XXXXXX7731 DMART AVENUE SUPERMARTS,Dmart Avenue Supermarts,,CARD,-2310.00,Groceries,\"dmart (built-in, line 17)\"\n2026-09-21,UPI-RAPIDO-rapido.bike@ybl-YESB0YBLUPI-464095692679-UPI,Rapido,rapido.bike@ybl,UPI,-88.00,Transport,\"rapido (built-in, line 18)\"\n2026-09-21,UPI-APOLLO PHARMACY-apollopharmacy@icici-ICIC0DC0099-437539522661-MEDICINES,Apollo Pharmacy,apollopharmacy@icici,UPI,-860.00,Health,\"apollo (built-in, line 21)\"\n2026-09-25,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-492326397220-RIDE,Uber India,uber.rides@icici,UPI,-402.00,Transport,\"uber (built-in, line 18)\"\n2026-09-25,UPI-SHREE GANESH STORES-q123456789@ybl-YESB0YBLUPI-433414113824-UPI,Shree Ganesh Stores,q123456789@ybl,UPI,-340.00,Uncategorized,\n2026-09-30,Interest paid till 30-SEP-2026,Interest paid till,,INTEREST,412.00,Interest,\"channel=INTEREST (built-in, line 3)\"\n2026-10-01,NEFT CR-HDFC0000240-ACME TECHNOLOGIES PVT LTD-SALARY OCT 2026,Acme Technologies Pvt Ltd,,NEFT,85000.00,Salary,\"salary (built-in, line 2)\"\n2026-10-02,IMPS-463262485792-PRIYA NAIR-ICIC-XXXXXXX4821-flat rent,Priya Nair,,IMPS,-18000.00,Rent & housing,\"payee=Priya Nair (yours, line 3)\"\n2026-10-03,UPI-MAKEMYTRIP-makemytrip@icici-ICIC0DC0099-424447197686-FLIGHT BLR-DEL,Makemytrip,makemytrip@icici,UPI,-7420.00,Travel,\"makemytrip (built-in, line 19)\"\n2026-10-04,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-495950094914-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-389.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-10-04,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-418414379929-RIDE,Uber India,uber.rides@icici,UPI,-243.00,Transport,\"uber (built-in, line 18)\"\n2026-10-05,ACH D- BAJAJ FINANCE LTD-48646352,Bajaj Finance Ltd,,AUTODEBIT,-4250.00,EMI & loans,\"bajaj finance (built-in, line 9)\"\n2026-10-05,UPI-ZERODHA BROKING-zerodhabroking@hdfcbank-HDFC0MERUPI-413199297230-SIP,Zerodha Broking,zerodhabroking@hdfcbank,UPI,-5000.00,Investments,\"zerodha (built-in, line 12)\"\n2026-10-05,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-463552167133-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-248.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-10-07,UPI-BESCOM-bescom@axisbank-UTIB0000100-458033309628-ELECTRICITY BILL,Bescom,bescom@axisbank,UPI,-1612.00,Bills & utilities,\"electricity (built-in, line 15)\"\n2026-10-08,UPI-AIRTEL-airtel.payu@hdfcbank-HDFC0MERUPI-418648987694-RECHARGE,Airtel,airtel.payu@hdfcbank,UPI,-299.00,Bills & utilities,\"airtel (built-in, line 15)\"\n2026-10-09,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-453248565072-RIDE,Uber India,uber.rides@icici,UPI,-402.00,Transport,\"uber (built-in, line 18)\"\n2026-10-11,SMS ALERT CHARGES QTR SEP26 INCL GST,Sms Alert Charges Qtr Incl Gst,,OTHER,-17.70,Fees & charges,\"charges (built-in, line 23)\"\n2026-10-12,UPI-NETFLIX-netflixupi.payu@hdfcbank-HDFC0MERUPI-468432874466-SUBSCRIPTION,Netflix,netflixupi.payu@hdfcbank,UPI,-199.00,Subscriptions,\"netflix (built-in, line 14)\"\n2026-10-13,POS 416021XXXXXX7731 DMART AVENUE SUPERMARTS,Dmart Avenue Supermarts,,CARD,-2788.00,Groceries,\"dmart (built-in, line 17)\"\n2026-10-15,UPI-RAPIDO-rapido.bike@ybl-YESB0YBLUPI-436719564817-UPI,Rapido,rapido.bike@ybl,UPI,-64.00,Transport,\"rapido (built-in, line 18)\"\n2026-10-15,ATW-512345XXXXXX7731-S1ANBG12-BANGALORE,ATM withdrawal,,ATM,-2000.00,Cash withdrawal,\"channel=ATM (built-in, line 8)\"\n2026-10-16,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-479706328442-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-389.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-10-16,UPI-SHREE GANESH STORES-q123456789@ybl-YESB0YBLUPI-451481484106-UPI,Shree Ganesh Stores,q123456789@ybl,UPI,-780.00,Uncategorized,\n2026-10-17,UPI-FLIPKART-flipkart@axisbank-UTIB0000100-402217639874-DIWALI ORDER,Flipkart,flipkart@axisbank,UPI,-12999.00,Shopping,\"flipkart (built-in, line 20)\"\n2026-10-18,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-411442446618-ORDER,Zomato Ltd,zomato@hdfcbank,UPI,-342.00,Food & dining,\"zomato (built-in, line 16)\"\n2026-10-20,UPI-RAMESH KUMAR-9845012345@ybl-YESB0YBLUPI-495685089869-milk,Ramesh Kumar,9845012345@ybl,UPI,-1620.00,Groceries,\"payee=Ramesh Kumar (yours, line 4)\"\n2026-10-20,UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-434178195293-dinner split,Ankit Verma,ankit.v@okaxis,UPI,-650.00,Friends & splits,\"payee=Ankit Verma (yours, line 5)\"\n2026-10-21,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-454617500498-UPI,Blinkit,blinkit.payu@hdfcbank,UPI,-1205.00,Groceries,\"blinkit (built-in, line 17)\"\n2026-10-23,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-463659682213-UPI,Blinkit,blinkit.payu@hdfcbank,UPI,-1205.00,Groceries,\"blinkit (built-in, line 17)\"\n2026-10-24,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-466977308621-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-520.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-10-24,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-449227606418-UPI,Blinkit,blinkit.payu@hdfcbank,UPI,-894.00,Groceries,\"blinkit (built-in, line 17)\"\n2026-10-24,UPI-FLIPKART-flipkart@axisbank-UTIB0000100-472808375565-REFUND,Flipkart,flipkart@axisbank,UPI,2600.00,Shopping,\"flipkart (built-in, line 20)\"\n2026-10-25,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-497629585935-ORDER,Zomato Ltd,zomato@hdfcbank,UPI,-610.00,Food & dining,\"zomato (built-in, line 16)\"\n2026-10-27,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-412197568766-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-389.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-10-27,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-421820930535-RIDE,Uber India,uber.rides@icici,UPI,-402.00,Transport,\"uber (built-in, line 18)\"\n2026-10-29,UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-418733584181-trip share,Ankit Verma,ankit.v@okaxis,UPI,3710.00,Friends & splits,\"payee=Ankit Verma (yours, line 5)\"\n2026-11-01,NEFT CR-HDFC0000240-ACME TECHNOLOGIES PVT LTD-SALARY NOV 2026,Acme Technologies Pvt Ltd,,NEFT,85000.00,Salary,\"salary (built-in, line 2)\"\n2026-11-02,IMPS-421831253034-PRIYA NAIR-ICIC-XXXXXXX4821-flat rent,Priya Nair,,IMPS,-18000.00,Rent & housing,\"payee=Priya Nair (yours, line 3)\"\n2026-11-02,UPI-LIC OF INDIA-licofindia@hdfcbank-HDFC0MERUPI-475978261733-PREMIUM,Lic Of India,licofindia@hdfcbank,UPI,-6200.00,Insurance,\"lic (built-in, line 13)\"\n2026-11-03,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-479928535799-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-389.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-11-04,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-483064897941-UPI,Blinkit,blinkit.payu@hdfcbank,UPI,-612.00,Groceries,\"blinkit (built-in, line 17)\"\n2026-11-05,ACH D- BAJAJ FINANCE LTD-30306925,Bajaj Finance Ltd,,AUTODEBIT,-4250.00,EMI & loans,\"bajaj finance (built-in, line 9)\"\n2026-11-05,UPI-ZERODHA BROKING-zerodhabroking@hdfcbank-HDFC0MERUPI-491190560374-SIP,Zerodha Broking,zerodhabroking@hdfcbank,UPI,-5000.00,Investments,\"zerodha (built-in, line 12)\"\n2026-11-06,UPI-RAMESH KUMAR-9845012345@ybl-YESB0YBLUPI-468070665766-milk,Ramesh Kumar,9845012345@ybl,UPI,-1590.00,Groceries,\"payee=Ramesh Kumar (yours, line 4)\"\n2026-11-07,UPI-BESCOM-bescom@axisbank-UTIB0000100-401002170858-ELECTRICITY BILL,Bescom,bescom@axisbank,UPI,-1188.00,Bills & utilities,\"electricity (built-in, line 15)\"\n2026-11-07,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-421273393600-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-276.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-11-07,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-482497528604-RIDE,Uber India,uber.rides@icici,UPI,-402.00,Transport,\"uber (built-in, line 18)\"\n2026-11-08,UPI-AIRTEL-airtel.payu@hdfcbank-HDFC0MERUPI-424005102687-RECHARGE,Airtel,airtel.payu@hdfcbank,UPI,-299.00,Bills & utilities,\"airtel (built-in, line 15)\"\n2026-11-09,UPI-CULT FIT-cultfit@ybl-YESB0YBLUPI-403926226243-MEMBERSHIP,Cult Fit,cultfit@ybl,UPI,-1999.00,Health,\"cult fit (built-in, line 21)\"\n2026-11-10,ATW-512345XXXXXX7731-S1ANBG12-BANGALORE,ATM withdrawal,,ATM,-2000.00,Cash withdrawal,\"channel=ATM (built-in, line 8)\"\n2026-11-12,UPI-NETFLIX-netflixupi.payu@hdfcbank-HDFC0MERUPI-439783193797-SUBSCRIPTION,Netflix,netflixupi.payu@hdfcbank,UPI,-199.00,Subscriptions,\"netflix (built-in, line 14)\"\n2026-11-13,POS 416021XXXXXX7731 DMART AVENUE SUPERMARTS,Dmart Avenue Supermarts,,CARD,-2310.00,Groceries,\"dmart (built-in, line 17)\"\n2026-11-14,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-460361439845-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-276.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-11-14,UPI-RAPIDO-rapido.bike@ybl-YESB0YBLUPI-449831409679-UPI,Rapido,rapido.bike@ybl,UPI,-88.00,Transport,\"rapido (built-in, line 18)\"\n2026-11-15,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-423367314481-UPI,Blinkit,blinkit.payu@hdfcbank,UPI,-612.00,Groceries,\"blinkit (built-in, line 17)\"\n2026-11-15,UPI-ANKIT VERMA-ankit.v@okaxis-UTIB0000553-413503881818-dinner split,Ankit Verma,ankit.v@okaxis,UPI,-800.00,Friends & splits,\"payee=Ankit Verma (yours, line 5)\"\n2026-11-15,UPI-SELF-me.saver@okhdfcbank-HDFC0000240-471975675946-to savings,Self,me.saver@okhdfcbank,UPI,-10000.00,Own accounts,\"vpa=me.saver@okhdfcbank (yours, line 6)\"\n2026-11-16,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-472409721010-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-520.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-11-17,UPI-SHREE GANESH STORES-q123456789@ybl-YESB0YBLUPI-466487790696-UPI,Shree Ganesh Stores,q123456789@ybl,UPI,-515.00,Uncategorized,\n2026-11-20,UPI-SWIGGY-swiggy.stores@axisbank-UTIB0000100-493007372738-PAYMENT FROM PHONE,Swiggy,swiggy.stores@axisbank,UPI,-276.00,Food & dining,\"swiggy (built-in, line 16)\"\n2026-11-20,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-414577634477-ORDER,Zomato Ltd,zomato@hdfcbank,UPI,-610.00,Food & dining,\"zomato (built-in, line 16)\"\n2026-11-20,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-486537365405-RIDE,Uber India,uber.rides@icici,UPI,-318.00,Transport,\"uber (built-in, line 18)\"\n2026-11-20,UPI-CRED-cred.club@axisbank-UTIB0000100-494880167842-CC BILL,Cred,cred.club@axisbank,UPI,-8430.00,Credit card bill,\"cred (built-in, line 10)\"\n2026-11-21,UPI-UBER INDIA-uber.rides@icici-ICIC0DC0099-483166071343-RIDE,Uber India,uber.rides@icici,UPI,-186.00,Transport,\"uber (built-in, line 18)\"\n2026-11-23,UPI-BLINKIT-blinkit.payu@hdfcbank-HDFC0MERUPI-409408596349-UPI,Blinkit,blinkit.payu@hdfcbank,UPI,-894.00,Groceries,\"blinkit (built-in, line 17)\"\n2026-11-28,UPI-ZOMATO LTD-zomato@hdfcbank-HDFC0MERUPI-453224862115-ORDER,Zomato Ltd,zomato@hdfcbank,UPI,-610.00,Food & dining,\"zomato (built-in, line 16)\"\n"};
+const MODULES = ["__init__.py", "statement.py", "upi.py", "rules.py", "default_rules.py", "report.py", "web.py"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const stmtEl = $("stmt"), rulesEl = $("rules");
+const sample = {stmt: stmtEl.value, rules: rulesEl.value};
+let runFn = null, R = SAMPLE_RESULT, month = null, cat = null, timer = null;
+
+function money(p) {
+  const s = p < 0 ? "-" : "", a = Math.abs(p);
+  return s + "₹" + Math.floor(a / 100).toLocaleString("en-IN") + "." + String(a % 100).padStart(2, "0");
+}
+const short = p => { const a = Math.abs(p) / 100; return (p < 0 ? "-" : "") + "₹" + (a >= 100000 ? (a / 100000).toFixed(1) + "L" : a >= 1000 ? (a / 1000).toFixed(1) + "k" : Math.round(a)); };
+const monthName = m => m === "all" ? "All months" : new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleString("en-IN", {month: "short", year: "numeric"});
+
+function aggregate() {
+  if (month !== "all") return R.months.find(m => m.month === month);
+  const t = {month: "all", spent: {}, received: {}, skipped: 0, total_spent: 0, total_received: 0};
+  for (const m of R.months) {
+    for (const [k, v] of Object.entries(m.spent)) t.spent[k] = (t.spent[k] || 0) + v;
+    for (const [k, v] of Object.entries(m.received)) t.received[k] = (t.received[k] || 0) + v;
+    t.skipped += m.skipped; t.total_spent += m.total_spent; t.total_received += m.total_received;
+  }
+  const sort = o => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
+  t.spent = sort(t.spent); t.received = sort(t.received);
+  return t;
+}
+const inMonth = t => month === "all" || t.date.slice(0, 7) === month;
+
+function render() {
+  if (!R.months.some(m => m.month === month) && month !== "all") month = R.months[R.months.length - 1].month;
+  const tabs = (R.months.length > 1 ? R.months.map(m => m.month).concat("all") : R.months.map(m => m.month));
+  $("tabs").innerHTML = tabs.map(m => `<button type="button" data-m="${esc(m)}" aria-pressed="${m === month}">${esc(monthName(m))}</button>`).join("");
+  const m = aggregate();
+  const net = m.total_received - m.total_spent;
+  const whole = p => (p < 0 ? "-" : "") + "₹" + Math.round(Math.abs(p) / 100).toLocaleString("en-IN");
+  $("fSpent").textContent = whole(m.total_spent);
+  $("fIn").textContent = whole(m.total_received);
+  $("fNet").textContent = (net >= 0 ? "+" : "") + whole(net);
+  const spent = Object.entries(m.spent).filter(([, v]) => v > 0);
+  const tot = spent.reduce((a, [, v]) => a + v, 0) || 1;
+  $("strip").innerHTML = spent.map(([k, v]) =>
+    `<button type="button" class="seg ${k === "Uncategorized" ? "unc" : ""} ${k === cat ? "on" : ""}" data-c="${esc(k)}" style="flex:${v} 1 0" title="${esc(k)} ${esc(money(v))}" aria-label="${esc(k)} ${esc(money(v))}">${v / tot > .07 ? `${esc(k)}<small>${esc(short(v))}</small>` : ""}</button>`).join("");
+  $("catTitle").textContent = spent.length ? `${spent[0][0]} took ${Math.round(spent[0][1] / tot * 100)}% of spending in ${monthName(month)}` : "No spending this month";
+  const counts = {};
+  R.transactions.filter(inMonth).forEach(t => counts[t.category] = (counts[t.category] || 0) + 1);
+  const max = Math.max(1, ...Object.values(m.spent));
+  $("cats").innerHTML = Object.entries(m.spent).map(([k, v]) =>
+    `<button type="button" class="cat ${k === "Uncategorized" ? "unc" : ""} ${k === cat ? "on" : ""}" data-c="${esc(k)}"><span class="name">${esc(k)} <small style="color:var(--grey)">×${counts[k] || 0}</small></span><span class="track"><span class="fill" style="width:${Math.max(0, v / max * 100)}%"></span></span><span class="pct">${v > 0 ? (v / tot * 100).toFixed(1) + "%" : ""}</span><span class="amt">${esc(money(v))}</span></button>`).join("");
+  const rec = Object.entries(m.received);
+  $("inlist").innerHTML = rec.length ? "<h2>Money in</h2>" + rec.map(([k, v]) => `<div class="inrow"><span>${esc(k)}</span><span class="amt">${esc(money(v))}</span></div>`).join("") : "";
+  $("skipnote").textContent = m.skipped ? `${money(m.skipped)} in "skip" categories (like transfers to your own accounts) is left out of the totals.` : "";
+  const sugs = R.suggestions;
+  $("sugTitle").textContent = sugs.length ? `${sugs.length} payee${sugs.length > 1 ? "s" : ""} need${sugs.length > 1 ? "" : "s"} a rule` : "Every payment matched a rule";
+  $("sugbox").querySelector("p").hidden = !sugs.length;
+  $("sugs").innerHTML = sugs.map((s, i) =>
+    `<div class="sug"><b>${esc(s.payee)}</b><span class="amt">${esc(money(s.total))}</span><span class="meta">${s.count}× · <code>${esc(s.rule.split(": ").slice(1).join(": "))}</code></span><form data-i="${i}"><input type="text" placeholder="Category, e.g. Clothes" aria-label="Category for ${esc(s.payee)}" required><button type="submit">Add rule</button></form></div>`).join("");
+  $("payees").innerHTML = R.top_payees.map(p => `<li><span>${esc(p.payee)} <small style="color:var(--grey)">×${p.count}</small></span><span class="amt">${esc(money(p.total))}</span></li>`).join("");
+  const rows = R.transactions.filter(t => inMonth(t) && (!cat || t.category === cat));
+  $("led-title").textContent = `${rows.length} transaction${rows.length === 1 ? "" : "s"}${cat ? " in " + cat : ""}, ${monthName(month)}`;
+  $("clear").hidden = !cat;
+  $("rows").innerHTML = rows.map(t =>
+    `<tr><td class="d" data-l="Date">${esc(t.date.slice(8))}/${esc(t.date.slice(5, 7))}</td><td class="desc"><b>${esc(t.payee || "—")}</b><span class="narr">${esc(t.description)}</span></td><td data-l="Category" title="${esc(t.rule || "no rule matched")}"><span class="tag ${t.category === "Uncategorized" ? "unc" : ""}">${esc(t.category)}</span></td><td class="n ${t.amount > 0 ? "pos" : ""}" data-l="Amount">${t.amount > 0 ? "+" : ""}${esc(money(t.amount))}</td></tr>`).join("");
+  const c = R.columns || {};
+  $("cols").textContent = `Read ${R.transactions.length} transactions using columns: date "${c.date}", narration "${c.desc}"` + (c.amount ? `, amount "${c.amount}"` : `, debit "${c.debit}", credit "${c.credit}"`) + (R.skipped ? `. Ignored ${R.skipped} non-transaction row(s).` : ".");
+  try { $("dl").href = URL.createObjectURL(new Blob([R.csv], {type: "text/csv"})); } catch {}
+}
+
+function compute() {
+  if (!runFn) return;
+  const out = JSON.parse(runFn(stmtEl.value, rulesEl.value, $("defaults").checked));
+  if (out.error) { $("err").textContent = "Could not read that: " + out.error; $("err").hidden = false; return; }
+  $("err").hidden = true;
+  R = out;
+  if (cat && !R.transactions.some(t => t.category === cat)) cat = null;
+  render();
+}
+const schedule = () => { clearTimeout(timer); timer = setTimeout(compute, 300); };
+
+document.addEventListener("click", e => {
+  const tab = e.target.closest("[data-m]");
+  if (tab) { month = tab.dataset.m; render(); return; }
+  const c = e.target.closest("[data-c]");
+  if (c) { cat = cat === c.dataset.c ? null : c.dataset.c; render(); if (cat) $("led-title").scrollIntoView({behavior: "smooth", block: "start"}); }
+});
+$("sugs").addEventListener("submit", e => {
+  e.preventDefault();
+  const s = R.suggestions[+e.target.dataset.i], name = e.target.querySelector("input").value.trim().replace(/[:()]/g, "");
+  if (!s || !name) return;
+  rulesEl.value = rulesEl.value.replace(/\s*$/, "\n") + name + ": " + s.rule.split(": ").slice(1).join(": ") + "\n";
+  if (!runFn) { $("err").textContent = "The rule was added, but the Python engine is not loaded so results cannot update."; $("err").hidden = false; return; }
+  compute();
+});
+stmtEl.addEventListener("input", schedule);
+rulesEl.addEventListener("input", schedule);
+$("defaults").addEventListener("change", compute);
+$("clear").addEventListener("click", () => { cat = null; render(); });
+$("reset").addEventListener("click", () => { stmtEl.value = sample.stmt; rulesEl.value = sample.rules; $("defaults").checked = true; cat = null; compute(); });
+$("file").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 5e6) { $("err").textContent = "That file is over 5 MB; export a shorter date range."; $("err").hidden = false; return; }
+  const rd = new FileReader();
+  rd.onload = () => { stmtEl.value = String(rd.result).replace(/^﻿/, ""); cat = null; month = null; compute(); };
+  rd.readAsText(f);
+});
+$("copy").addEventListener("click", async () => {
+  const b = $("copy");
+  try { await navigator.clipboard.writeText(R.csv); b.textContent = "Copied"; } catch { b.textContent = "Copy blocked by browser"; }
+  setTimeout(() => b.textContent = "Copy as CSV", 1800);
+});
+
+month = R.months[R.months.length - 1].month;
+render();
+
+(async () => {
+  const st = $("status");
+  try {
+    if (typeof loadPyodide !== "function") throw new Error("Pyodide script did not load");
+    st.textContent = "Showing the sample. Loading the Python engine (about 10 MB, first visit only)…";
+    const py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/"});
+    py.FS.mkdirTree("/home/pyodide/spendsort");
+    for (const m of MODULES) {
+      const res = await fetch("spendsort/" + m);
+      if (!res.ok) throw new Error("could not fetch spendsort/" + m);
+      py.FS.writeFile("/home/pyodide/spendsort/" + m, await res.text());
+    }
+    py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+    runFn = py.pyimport("spendsort.web").run;
+    st.innerHTML = "<b>Live.</b> Edit the statement or rules and everything updates.";
+    compute();
+  } catch (e) {
+    st.textContent = "Showing the sample result only: the Python engine could not load (" + e.message + ").";
+    stmtEl.readOnly = rulesEl.readOnly = true;
+  }
+})();
+}
+</script>
+</body>
+</html>

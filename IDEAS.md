@@ -5,7 +5,7 @@ The backlog of upcoming projects. The daily run builds the top unchecked item, t
 ## Wanted
 
 - [x] **Bill splitter with minimal settle-up** (Python CLI) — trips and flatmates end up with a tangle of who-owes-whom; compute the fewest transfers to settle everything from a simple expenses CSV. → [001-bill-splitter](001-bill-splitter/)
-- [ ] **Bank/UPI statement categorizer** (Python) — statements are long and unreadable; auto-categorize transactions with editable rules and print a monthly spend summary + chart.
+- [x] **Bank/UPI statement categorizer** (Python) — statements are long and unreadable; auto-categorize transactions with editable rules and print a monthly spend summary + chart. → [002-statement-categorizer](002-statement-categorizer/)
 - [ ] **Exam timetable clash detector** (TypeScript web app) — students picking electives can't easily see overlapping exams; upload a timetable CSV, pick courses, see clashes and back-to-back days.
 - [ ] **Resume vs job description gap checker** (static web app) — job seekers miss keywords that ATS filters look for; paste both texts and see missing skills, ranked by importance.
 - [ ] **Downloads folder organizer** (Go CLI) — Downloads becomes chaos; sort files by type/date, detect exact duplicates by hash, with a dry-run preview and undo log.
