@@ -26,3 +26,14 @@ The owner wants a clickable live demo for **every** project.
 - Add the live link at the top of the project README and in the **Live demo** column of the root README.
 - Add the project to the list in the root `index.html`.
 - Also publish the page with the Artifact tool when available and include that link in the final report.
+
+## Commit as the owner (so commits count on their GitHub contribution graph)
+
+Every commit in this repo must be authored and committed as the owner, not as Claude:
+
+```bash
+git -c user.name="shishirashree" -c user.email="shishirashree130706@gmail.com" commit ...
+```
+
+(Or set both with `git config user.name/user.email` in the clone before committing.) Keep the
+`Co-Authored-By` / `Claude-Session` trailers at the end of the message as usual.
