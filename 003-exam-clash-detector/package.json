@@ -1,0 +1,19 @@
+{
+  "name": "exam-clash-detector",
+  "version": "1.0.0",
+  "description": "Find exam clashes, same-day pile-ups and back-to-back days for your courses, and rank elective choices by how survivable the exam timetable is.",
+  "type": "module",
+  "bin": {
+    "exam-clash": "lib/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test test/*.test.mjs",
+    "demo": "node lib/cli.js samples/endsem-timetable.csv --plan"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.6.3"
+  },
+  "license": "MIT"
+}

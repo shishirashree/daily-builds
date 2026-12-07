@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Exam Clash Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, for a student choosing electives before the exam cell locks registrations
+   IDEA a weather chart of exam fortnight: each day a column, exams as cells, red where storms collide
+   PICTURE the exam window drawn day by day on a real time axis, clashes in red, tight days yellow, back-to-back runs underlined
+   COLOUR navy ground, teal exams, yellow warnings, red clashes, blue for best plans
+   TYPE Red Hat Display 800 + Red Hat Text
+   LAYOUT laptop: title + figures, chart full width, courses left / findings right, timetable input below; phone: stacked in that order */
+:root{color-scheme:dark;--bg:#0b1433;--panel:#121d47;--line:#26336b;--ink:#eef1ff;--grey:#a9b2d6;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--blue:#3b4fd8;--dark:#0b1433}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+header{display:grid;gap:16px 40px;grid-template-columns:minmax(0,1fr);align-items:end}
+@media(min-width:900px){header{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+h1{font:800 clamp(32px,4.6vw,48px)/1.05 "Red Hat Display",sans-serif;letter-spacing:-.02em;margin:0}
+h2{font:800 21px/1.2 "Red Hat Display",sans-serif;margin:0 0 10px}
+.verdict{margin:10px 0 0;font-size:18px;max-width:60ch}
+.verdict b.r{color:var(--red)}.verdict b.y{color:var(--yel)}.verdict b.g{color:var(--teal)}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:4px solid var(--teal)}
+.figs div{padding:8px 10px 0 0}
+.figs span{display:block;font-size:14px;color:var(--grey)}
+.figs b{font:800 clamp(24px,3vw,36px)/1.1 "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums}
+.figs .bad b{color:var(--red)}.figs .warn b{color:var(--yel)}
+.chartwrap{overflow-x:auto;margin-top:8px}
+.chart{display:grid;grid-template-columns:3.6em repeat(var(--n),minmax(92px,1fr));min-width:calc(3.6em + var(--n)*92px)}
+.axis{position:relative;height:300px;margin-top:44px}
+.axis span{position:absolute;right:8px;transform:translateY(-50%);font-size:13px;color:var(--grey);white-space:nowrap}
+.day{border-left:1px solid var(--line)}
+.dh{height:44px;padding:4px 6px;font-size:14px;line-height:1.2}
+.dh b{display:block;font:800 18px/1.1 "Red Hat Display",sans-serif}
+.dh.sun{color:var(--grey)}
+.col{position:relative;height:300px;background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--hr) - 1px),var(--line) calc(var(--hr) - 1px) var(--hr))}
+.col.free{background-color:color-mix(in srgb,var(--blue) 14%,transparent)}
+.ex{position:absolute;border-radius:3px;padding:4px 5px;font-size:13px;line-height:1.2;overflow:hidden;background:var(--teal);color:var(--dark);border:0;text-align:left;font-family:inherit}
+.ex b{display:block;font-weight:700}
+.ex span{display:block}
+@media(max-width:600px){.ex span{display:none}}
+.ex.tight{background:var(--yel)}
+.ex.clash{background:var(--red);color:#fff}
+.run{height:8px;margin-top:6px}
+.run.on{background:var(--yel)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--grey);margin-top:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:6px}
+.grid{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+.panel{background:var(--panel);padding:18px;border-radius:4px}
+.basket{margin-top:14px}
+.basket h3{font-size:15px;margin:0 0 6px;font-weight:700}
+.basket h3 small{font-weight:400;color:var(--grey)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:6px 12px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 14px/1.25 "Red Hat Text",system-ui,sans-serif;text-align:left;cursor:pointer}
+.chip small{display:block;color:var(--grey);font-weight:400}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--dark)}
+.chip[aria-pressed=true] small{color:var(--dark)}
+.chip.core[aria-pressed=true]{background:var(--ink);border-color:var(--ink)}
+.chip:hover{border-color:var(--teal)}
+.chip:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.plans{margin-top:18px;border-top:2px solid var(--blue)}
+.plan{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:4px 12px;align-items:center;width:100%;padding:10px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.plan:hover .codes{color:var(--teal)}
+.plan .n{font:800 20px "Red Hat Display",sans-serif;color:var(--blue);filter:brightness(1.6)}
+.plan .codes{font-weight:700}
+.plan .why{grid-column:2/4;font-size:14px;color:var(--grey)}
+.tag{font-size:13px;padding:2px 8px;border-radius:3px;background:var(--teal);color:var(--dark);white-space:nowrap}
+.tag.bad{background:var(--red);color:#fff}
+.find{list-style:none;margin:0;padding:0}
+.find li{padding:8px 0 8px 18px;border-bottom:1px solid var(--line);position:relative}
+.find li::before{content:"";position:absolute;left:0;top:15px;width:9px;height:9px;border-radius:2px;background:var(--teal)}
+.find li.r::before{background:var(--red)}.find li.y::before{background:var(--yel)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:14px}
+th{text-align:left;font-weight:500;color:var(--grey);font-size:14px;padding:6px 8px 6px 0;border-bottom:2px solid var(--line)}
+td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.t{white-space:nowrap;font-variant-numeric:tabular-nums}
+td.prep0{color:var(--yel)}
+.inputs{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.inputs{grid-template-columns:minmax(0,7fr) minmax(0,4fr)}}
+textarea{width:100%;min-height:240px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:10px;resize:vertical}
+label{display:block;font-size:15px;margin:12px 0 4px}
+input[type=number],select{font:16px "Red Hat Text",system-ui,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px;min-height:44px;width:15em;max-width:100%}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:44px;padding:8px 14px;border-radius:4px;border:1px solid var(--teal);background:transparent;color:var(--ink);font:500 15px "Red Hat Text",system-ui,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.primary{background:var(--teal);color:var(--dark)}
+.errs{background:color-mix(in srgb,var(--red) 22%,var(--bg));border-left:4px solid var(--red);padding:10px 14px;margin-top:12px;font-size:15px}
+.errs ul{margin:4px 0 0;padding-left:18px}
+.note{font-size:14px;color:var(--grey)}
+.note a{color:var(--ink)}
+pre{overflow-x:auto;background:var(--panel);padding:10px;font-size:13px;max-height:220px}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <div>
+      <h1>Exam clash check</h1>
+      <p class="verdict" id="verdict">Checking the sample end-semester timetable…</p>
+    </div>
+    <div class="figs" id="figs"></div>
+  </header>
+  <div class="chartwrap"><div class="chart" id="chart"></div></div>
+  <div class="legend"><span><i style="background:var(--teal)"></i>Exam</span><span><i style="background:var(--red)"></i>Clash</span><span><i style="background:var(--yel)"></i>Under the minimum gap</span><span><i style="background:var(--yel);height:6px"></i>Exam days in a row</span><span><i style="background:color-mix(in srgb,var(--blue) 40%,var(--bg))"></i>Day off</span></div>
+</div>
+
+<div class="band grid">
+  <section>
+    <h2>Your courses</h2>
+    <p class="note">Tap to add or drop. Core courses come from rows with no basket; each basket is a group of electives.</p>
+    <div id="courses"></div>
+    <div class="plans" id="plans"></div>
+  </section>
+  <section>
+    <h2>What to watch</h2>
+    <ul class="find" id="find"></ul>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Time</th><th>Course</th><th>Days to prepare</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="btns"><a class="btn primary" id="ics" download="exams.ics">Download calendar (.ics)</a></div>
+  </section>
+</div>
+
+<div class="band inputs">
+  <section>
+    <h2>Timetable</h2>
+    <p class="note">Paste the CSV your exam cell published, or open a file. Columns: code, name, date, start, end (or duration), venue, basket. Sample data: a made-up B.Tech semester 6 timetable.</p>
+    <textarea id="csv" spellcheck="false" aria-label="Timetable CSV"></textarea>
+    <div id="errs"></div>
+  </section>
+  <section>
+    <h2>Settings</h2>
+    <label for="file">Open a CSV file</label>
+    <input type="file" id="file" accept=".csv,text/csv,text/plain">
+    <label for="gap">Minimum break between two exams on one day (minutes)</label>
+    <input type="number" id="gap" min="0" max="600" step="15" value="60">
+    <label for="order">Dates like 03/04/2026 mean</label>
+    <select id="order"><option value="d">3 April (day first)</option><option value="m">March 4 (month first)</option></select>
+    <div class="btns"><button class="btn" id="reset" type="button">Reset to sample</button></div>
+    <p class="note">Everything runs in your browser; the timetable never leaves this page. Same TypeScript core as the <a href="https://github.com/shishirashree/daily-builds/tree/main/003-exam-clash-detector">command-line tool</a>.</p>
+  </section>
+</div>
+
+<script type="module">
+import { parseTimetable, analyze, plan, basketsFromExams, toIcs, fmtTime, fmtDate, dayNumber, isoFromDay } from "./lib/index.js";
+
+const SAMPLE = `Course Code,Course Name,Date,Start Time,End Time,Venue,Basket
+CS601,Compiler Design,14/12/2026,10:00 AM,1:00 PM,Block A Hall 1,
+CS611,Machine Learning,15/12/2026,10:00 AM,1:00 PM,Block B Hall 2,Professional Elective III
+CS614,Digital Image Processing,15/12/2026,2:00 PM,5:00 PM,Block B Hall 3,Professional Elective III
+CS623,Natural Language Processing,15/12/2026,2:30 PM,5:30 PM,Block C Hall 1,Professional Elective IV
+CS602,Computer Networks,16/12/2026,10:00 AM,1:00 PM,Block A Hall 1,
+CS613,Cryptography and Network Security,16/12/2026,11:30 AM,2:30 PM,Block B Hall 1,Professional Elective III
+CS612,Cloud Computing,17/12/2026,10:00 AM,1:00 PM,Block B Hall 2,Professional Elective III
+CS621,Deep Learning,17/12/2026,2:00 PM,5:00 PM,Block C Hall 2,Professional Elective IV
+OE632,Personal Financial Planning,17/12/2026,2:00 PM,4:00 PM,Seminar Hall,Open Elective II
+CS603,Software Engineering,18/12/2026,10:00 AM,1:00 PM,Block A Hall 1,
+CS624,Internet of Things,18/12/2026,11:00 AM,2:00 PM,Block C Hall 3,Professional Elective IV
+CS622,Blockchain Technologies,19/12/2026,10:00 AM,1:00 PM,Block C Hall 1,Professional Elective IV
+OE631,Entrepreneurship Development,19/12/2026,2:00 PM,4:00 PM,Seminar Hall,Open Elective II
+OE634,Constitution of India,21/12/2026,10:00 AM,12:00 PM,Seminar Hall,Open Elective II
+HS601,Professional Ethics,21/12/2026,12:30 PM,2:30 PM,Block A Hall 2,
+CS604L,Networks Lab (practical),22/12/2026,9:30 AM,12:30 PM,Lab 4,
+OE633,Environmental Law,22/12/2026,2:00 PM,4:00 PM,Seminar Hall,Open Elective II
+`;
+const START_PICK = ["CS613", "CS621", "OE632"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let exams = [], core = [], baskets = [], selected = new Set(), icsUrl = null;
+
+function load(first) {
+  const res = parseTimetable($("csv").value, { dayFirst: $("order").value === "d" });
+  exams = res.exams;
+  ({ core, baskets } = basketsFromExams(exams));
+  const codes = new Set(exams.map((e) => e.code));
+  const kept = [...selected].filter((c) => codes.has(c));
+  if (first) selected = new Set([...core, ...START_PICK.filter((c) => codes.has(c))]);
+  else if (kept.length) selected = new Set(kept);
+  else selected = new Set([...core, ...baskets.map((b) => b.options[0])]);
+  $("errs").innerHTML = res.errors.length
+    ? `<div class="errs" role="alert"><b>${exams.length ? `${res.errors.length} row${res.errors.length > 1 ? "s need" : " needs"} attention` : "Couldn't read this timetable"}</b><ul>${res.errors.map((e) => `<li>Line ${e.line}: ${esc(e.message)}</li>`).join("")}</ul></div>`
+    : "";
+  render();
+}
+
+function names(list) { return list.map((x) => x.code).join(" and "); }
+
+function render() {
+  const minGap = Math.max(0, Number($("gap").value) || 0);
+  const r = analyze(exams, selected, { minGap });
+  const clashSet = new Set(r.clashes.flatMap((c) => [c.a, c.b]));
+  const tightSet = new Set(r.sameDay.filter((p) => p.tight).flatMap((p) => [p.a, p.b]));
+  const longest = r.streaks.reduce((m, s) => Math.max(m, s.days), 0);
+  const tightN = r.sameDay.filter((p) => p.tight).length;
+
+  // headline finding
+  let v;
+  if (!exams.length) v = "Paste a timetable below to start.";
+  else if (r.verdict === "empty") v = "Pick at least one course below.";
+  else if (r.clashes.length) v = `<b class="r">${r.clashes.length} clash${r.clashes.length > 1 ? "es" : ""}.</b> ` + r.clashes.map((c) => `${esc(c.a.code)} and ${esc(c.b.code)} overlap by ${c.overlap} min on ${fmtDate(c.a.date)}`).join("; ") + ".";
+  else if (tightN) v = `<b class="y">No clashes, but ${tightN} tight day${tightN > 1 ? "s" : ""}</b> with less than ${minGap} min between exams.`;
+  else v = `<b class="g">No clashes.</b> ${r.exams.length} exam${r.exams.length > 1 ? "s" : ""} over ${r.span.days} day${r.span.days > 1 ? "s" : ""}${longest ? `, longest run ${longest} days in a row` : ""}.`;
+  $("verdict").innerHTML = v;
+  $("figs").innerHTML = [["Exams", r.exams.length, ""], ["Clashes", r.clashes.length, r.clashes.length ? "bad" : ""], ["Tight days", tightN, tightN ? "warn" : ""], ["In a row", longest ? longest + "d" : "–", longest >= 4 ? "warn" : ""]]
+    .map(([l, n, c]) => `<div class="${c}"><span>${l}</span><b>${n}</b></div>`).join("");
+
+  drawChart(r, clashSet, tightSet);
+  drawCourses();
+  drawFindings(r);
+  drawPlans(minGap);
+
+  if (icsUrl) URL.revokeObjectURL(icsUrl);
+  icsUrl = URL.createObjectURL(new Blob([toIcs(r.exams)], { type: "text/calendar" }));
+  $("ics").href = icsUrl;
+  $("ics").hidden = !r.exams.length;
+}
+
+function drawChart(r, clashSet, tightSet) {
+  const chart = $("chart");
+  const shown = r.exams.length ? r.exams : exams;
+  if (!shown.length) { chart.style.setProperty("--n", 1); chart.innerHTML = ""; return; }
+  const d0 = dayNumber(shown[0].date), d1 = dayNumber(shown[shown.length - 1].date);
+  const t0 = Math.floor(Math.min(...shown.map((e) => e.start)) / 60) * 60;
+  const t1 = Math.ceil(Math.max(...shown.map((e) => e.end)) / 60) * 60;
+  const H = 300, scale = H / (t1 - t0), hours = (t1 - t0) / 60;
+  chart.style.setProperty("--n", d1 - d0 + 1);
+  chart.style.setProperty("--hr", H / hours + "px");
+  const runDays = new Set(r.streaks.flatMap((s) => { const a = dayNumber(s.from), b = dayNumber(s.to); return Array.from({ length: b - a + 1 }, (_, i) => a + i); }));
+  let html = `<div class="axis">${Array.from({ length: hours + 1 }, (_, i) => `<span style="top:${i * 60 * scale}px">${fmtTime(t0 + i * 60).replace(":00", "")}</span>`).join("")}</div>`;
+  for (let d = d0; d <= d1; d++) {
+    const iso = isoFromDay(d);
+    const [dow, dd, mon] = fmtDate(iso).split(" ");
+    const day = r.exams.filter((e) => e.date === iso);
+    // lanes so overlapping exams sit side by side
+    const lanes = [];
+    const placed = day.map((e) => { let l = lanes.findIndex((end) => end <= e.start); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = e.end; return [e, l]; });
+    const w = 100 / Math.max(1, lanes.length);
+    const blocks = placed.map(([e, l]) => `<button type="button" class="ex ${clashSet.has(e) ? "clash" : tightSet.has(e) ? "tight" : ""}" data-code="${esc(e.code)}" title="${esc(`${e.code} ${e.name}, ${fmtTime(e.start)}–${fmtTime(e.end)}${e.venue ? ", " + e.venue : ""}. Tap to drop.`)}" style="top:${(e.start - t0) * scale}px;height:${(e.end - e.start) * scale - 2}px;left:calc(${l * w}% + 3px);width:calc(${w}% - 6px)"><b>${esc(e.code)}</b><span>${fmtTime(e.start)}</span></button>`).join("");
+    html += `<div class="day"><div class="dh ${dow === "Sun" ? "sun" : ""}"><b>${dd}</b>${dow} ${mon}</div><div class="col ${day.length ? "" : "free"}">${blocks}</div><div class="run ${runDays.has(d) ? "on" : ""}"></div></div>`;
+  }
+  chart.innerHTML = html;
+}
+
+function chip(code, isCore) {
+  const e = exams.find((x) => x.code === code);
+  return `<button type="button" class="chip ${isCore ? "core" : ""}" aria-pressed="${selected.has(code)}" data-code="${esc(code)}">${esc(code)} ${esc(e.name)}<small>${fmtDate(e.date)}, ${fmtTime(e.start)}</small></button>`;
+}
+
+function drawCourses() {
+  let html = core.length ? `<div class="basket"><h3>Core <small>(compulsory)</small></h3><div class="chips">${core.map((c) => chip(c, true)).join("")}</div></div>` : "";
+  for (const b of baskets) {
+    const n = b.options.filter((c) => selected.has(c)).length;
+    html += `<div class="basket"><h3>${esc(b.name)} <small>(${n} picked)</small></h3><div class="chips">${b.options.map((c) => chip(c, false)).join("")}</div></div>`;
+  }
+  $("courses").innerHTML = html || `<p class="note">No courses yet.</p>`;
+}
+
+function drawFindings(r) {
+  const items = [];
+  for (const u of r.unknown) items.push(["r", `${esc(u)} is not in this timetable.`]);
+  for (const c of r.clashes) items.push(["r", `<b>${esc(c.a.code)}</b> (${fmtTime(c.a.start)}–${fmtTime(c.a.end)}) and <b>${esc(c.b.code)}</b> (${fmtTime(c.b.start)}–${fmtTime(c.b.end)}) overlap by ${c.overlap} min on ${fmtDate(c.a.date)}. Ask the exam cell about a re-exam slot or swap one.`]);
+  for (const p of r.sameDay) items.push([p.tight ? "y" : "", `${esc(p.a.code)} then ${esc(p.b.code)} on ${fmtDate(p.a.date)} with ${p.gap} min between.`]);
+  for (const s of r.streaks) items.push([s.days >= 4 ? "y" : "", `${s.days} exam days in a row, ${fmtDate(s.from)} to ${fmtDate(s.to)}: ${names(s.exams)}.`]);
+  if (!items.length && r.exams.length) items.push(["", "Nothing to worry about: no clashes, no same-day exams, no back-to-back days."]);
+  $("find").innerHTML = items.map(([c, t]) => `<li class="${c}">${t}</li>`).join("");
+  $("rows").innerHTML = r.prep.map((p) => `<tr><td class="t">${fmtDate(p.exam.date)}</td><td class="t">${fmtTime(p.exam.start)}–${fmtTime(p.exam.end)}</td><td>${esc(p.exam.code)} ${esc(p.exam.name)}${p.exam.venue ? `<br><span class="note">${esc(p.exam.venue)}</span>` : ""}</td><td class="t ${p.daysSincePrevious === 0 ? "prep0" : ""}">${p.daysSincePrevious === null ? "first" : p.daysSincePrevious === 0 ? "none" : p.daysSincePrevious}</td></tr>`).join("");
+}
+
+function drawPlans(minGap) {
+  if (!baskets.length) { $("plans").innerHTML = `<p class="note">Add a basket column to get elective suggestions.</p>`; return; }
+  const bs = baskets.map((b) => ({ ...b, pick: Math.max(1, b.options.filter((c) => selected.has(c)).length) }));
+  const res = plan(exams, core.filter((c) => selected.has(c)), bs, { minGap, top: 3 });
+  $("plans").innerHTML = `<h3 style="margin:12px 0 0">Best elective combinations</h3><p class="note" style="margin:2px 0 4px">${res.clashFree} of ${res.checked} combinations are clash-free${res.checked < res.total ? ` (first ${res.checked} of ${res.total} checked)` : ""}. Ranked by clashes, tight days, same-day exams and long runs.</p>` +
+    res.plans.map((p, i) => { const r = p.report, lg = r.streaks.reduce((m, s) => Math.max(m, s.days), 0);
+      return `<button type="button" class="plan" data-codes="${esc(p.codes.join(","))}"><span class="n">${i + 1}</span><span class="codes">${esc(p.codes.join(" + "))}</span><span class="tag ${r.clashes.length ? "bad" : ""}">${r.clashes.length ? r.clashes.length + " clash" : "Use this"}</span><span class="why">${r.sameDay.length} same-day, longest run ${lg || 1} day${lg === 1 || !lg ? "" : "s"}, ${r.prep.filter((x) => x.daysSincePrevious === 0).length} exams with no day off before</span></button>`; }).join("");
+}
+
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest("[data-code],[data-codes]");
+  if (!t) return;
+  if (t.dataset.codes) {
+    const elect = new Set(baskets.flatMap((b) => b.options));
+    selected = new Set([...[...selected].filter((c) => !elect.has(c)), ...t.dataset.codes.split(",")]);
+  } else {
+    const c = t.dataset.code;
+    selected.has(c) ? selected.delete(c) : selected.add(c);
+  }
+  render();
+});
+let timer;
+$("csv").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(false), 250); });
+$("gap").addEventListener("input", render);
+$("order").addEventListener("change", () => load(false));
+$("reset").addEventListener("click", () => { $("csv").value = SAMPLE; load(true); });
+$("file").addEventListener("change", async () => {
+  const f = $("file").files[0];
+  if (!f) return;
+  $("csv").value = await f.text();
+  selected = new Set();
+  load(false);
+});
+$("csv").value = SAMPLE;
+load(true);
+</script>
+</body>
+</html>
