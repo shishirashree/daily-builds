@@ -1,0 +1,29 @@
+Backend Engineer (Python) - Payments Platform
+SAMPLE job post for trying the checker. The company "Ledgerly" is made up.
+
+About Ledgerly
+Ledgerly builds payment reconciliation software for small businesses across India. Our stack runs on AWS and we love open source.
+
+What you'll do
+- Design, build and own Python microservices that process millions of UPI and card payments a day.
+- Build REST APIs used by merchant dashboards and partner banks.
+- Write event-driven services on Kafka for payment settlement and reconciliation.
+- Improve the reliability of our payment reconciliation pipeline and cut settlement delays.
+- Review code, write design docs and mentor junior engineers.
+
+Requirements
+- 3+ years of professional experience with Python (Django or FastAPI).
+- Strong SQL skills and hands-on experience with PostgreSQL: schema design, indexing, query tuning.
+- Experience with Docker and Kubernetes in production.
+- Solid understanding of distributed systems, idempotency and message queues.
+- Experience writing unit tests and integration tests; you care about CI/CD.
+- Good communication skills and comfort working with cross-functional teams.
+
+Nice to have
+- Experience with Redis caching.
+- Exposure to Terraform or other infrastructure as code.
+- Familiarity with payment settlement, UPI or reconciliation in fintech.
+- Monitoring with Prometheus and Grafana is a plus.
+
+Benefits
+- Health insurance for you and your family, learning budget, flexible hours.

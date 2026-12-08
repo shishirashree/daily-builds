@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Resume Gap Checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, for a job seeker tailoring a resume before hitting Apply
+   IDEA a transit map: the missing skills are stops on the line from your score today to a strong match
+   PICTURE the route: tier-coloured line, each stop a skill with what it adds; beside it the job post marked up like a highlighter pass
+   COLOUR white / night, ink black, red = must-have gap, amber = nice-to-have gap, green = you have it, blue = wording fix
+   TYPE Figtree 800 + Figtree
+   LAYOUT laptop: title + score strip, route left / marked-up job post right, matched + terms below, inputs last; phone: stacked in that order */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#eef0f4);--grey:light-dark(#5d6470,#9aa3b2);--rule:light-dark(#e2e5ea,#262c36);--panel:light-dark(#f5f6f8,#161b23);--red:light-dark(#e6261f,#ff5a4f);--blue:light-dark(#0a5cff,#5b93ff);--amber:#ffb400;--green:light-dark(#00a05a,#2fcf86)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font:800 clamp(32px,4.4vw,48px)/1.05 Figtree,sans-serif;letter-spacing:-.02em;margin:0}
+h2{font:800 22px/1.2 Figtree,sans-serif;margin:0 0 4px}
+.sub{color:var(--grey);margin:0 0 14px;font-size:15px}
+header{display:grid;gap:18px 48px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){header{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:end}}
+.lede{margin:10px 0 0;max-width:56ch;color:var(--grey)}
+.lede a{color:var(--ink)}
+.score{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4px 18px;align-items:end}
+@media(max-width:600px){.score{grid-template-columns:repeat(3,minmax(0,1fr))}.score>div:first-child{grid-column:1/-1}}
+.score .big{font:800 clamp(56px,8vw,84px)/.9 Figtree,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.score span{display:block;font-size:14px;color:var(--grey)}
+.score b{font:800 26px/1.1 Figtree,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{grid-column:1/-1;display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--rule);margin-top:10px}
+.track i{display:block;height:100%}
+.legend{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--grey)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:6px;margin-right:6px;vertical-align:-1px}
+.warn{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--amber);background:var(--panel);font-size:15px}
+.err{border-left-color:var(--red)}
+.grid{display:grid;gap:32px 48px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.route{list-style:none;margin:0;padding:0}
+.stop{position:relative;padding:0 0 16px 44px}
+.stop::before{content:"";position:absolute;left:12px;top:6px;bottom:-6px;width:8px;background:var(--c)}
+.stop:last-child::before{display:none}
+.stop::after{content:"";position:absolute;left:4px;top:2px;width:24px;height:24px;border-radius:50%;background:var(--bg);border:5px solid var(--c)}
+.stop.end::after{background:var(--c)}
+.stop.must{--c:var(--red)}.stop.should{--c:var(--blue)}.stop.nice{--c:var(--amber)}.stop.end{--c:var(--green)}
+.stop .t{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.stop .t b{font-size:18px}
+.stop .gain{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stop .meta{font-size:14px;color:var(--grey)}
+.stop q{display:block;font-size:14px;color:var(--grey);margin-top:2px}
+.tier{font-size:14px;font-weight:700;margin:0 0 8px 44px;color:var(--c)}
+.post{background:var(--panel);border-radius:6px;padding:16px 18px;font-size:15px;line-height:1.6;max-height:720px;overflow:auto}
+.post p{margin:0 0 4px;overflow-wrap:anywhere}
+.post p.h{font-weight:800;margin-top:12px}
+.post p.ignored{color:var(--grey)}
+mark{background:none;color:inherit;border-radius:3px;padding:0 2px;font-weight:700}
+mark.have{background:color-mix(in srgb,var(--green) 22%,transparent)}
+mark.miss{background:color-mix(in srgb,var(--red) 22%,transparent)}
+mark.nice{background:color-mix(in srgb,var(--amber) 35%,transparent)}
+mark.word{background:color-mix(in srgb,var(--blue) 20%,transparent)}
+.cols{display:grid;gap:32px 48px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:720px){.cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.list{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.list li{padding:9px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:22px minmax(0,1fr);gap:0 8px}
+.list .ok{color:var(--green);font-weight:800}.list .no{color:var(--red);font-weight:800}
+.list small{display:block;color:var(--grey);font-size:14px}
+.list small.fix{color:var(--blue);font-weight:500}
+.inputs{display:grid;gap:24px 32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:720px){.inputs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+label{font-weight:700;display:block;margin-bottom:6px}
+textarea{width:100%;min-height:340px;font:15px/1.5 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--rule);border-radius:6px;padding:12px;resize:vertical}
+textarea:focus,button:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button,.file{min-height:44px;padding:8px 16px;border-radius:22px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);font:700 15px Figtree,sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+button:hover,.file:hover{background:var(--panel)}
+button.primary{background:var(--ink);color:var(--bg)}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.status{font-size:14px;color:var(--grey)}
+footer{color:var(--grey);font-size:14px}
+footer a{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <div>
+      <h1>Resume vs job post: what's missing</h1>
+      <p class="lede">Paste a job description and your resume. You get the skills the post asks for that your resume doesn't show, ranked by how hard the post asks, plus wording that keyword filters miss. Everything runs in your browser. <a href="#inputs">Edit the texts</a></p>
+    </div>
+    <div class="score" id="score" aria-live="polite"></div>
+  </header>
+  <div id="warnings"></div>
+</div>
+
+<div class="band grid">
+  <section>
+    <h2 id="route-title">Your route to a stronger match</h2>
+    <p class="sub">Each stop is a missing skill and how much adding it (if it's true) lifts the score.</p>
+    <ol class="route" id="route"></ol>
+  </section>
+  <section>
+    <h2>The job post, marked up</h2>
+    <p class="sub"><mark class="have">have</mark> <mark class="miss">missing</mark> <mark class="nice">missing, nice to have</mark> <mark class="word">have, but worded differently</mark></p>
+    <div class="post" id="post"></div>
+  </section>
+</div>
+
+<div class="band cols">
+  <section>
+    <h2 id="matched-title">What you already cover</h2>
+    <p class="sub">Notes in blue are quick wins: use the post's exact words, and show listed skills in your experience bullets.</p>
+    <ul class="list" id="matched"></ul>
+  </section>
+  <section>
+    <h2>Other words the post repeats</h2>
+    <p class="sub">Domain terms outside the skill list. Echo them where they're true of your work.</p>
+    <ul class="list" id="terms"></ul>
+  </section>
+</div>
+
+<div class="band" id="inputs">
+  <div class="inputs">
+    <div>
+      <label for="jd">Job description</label>
+      <textarea id="jd" spellcheck="false"></textarea>
+      <div class="row">
+        <label class="file">Upload .txt / .pdf<input type="file" id="jd-file" accept=".txt,.md,.pdf,text/plain,application/pdf"></label>
+        <button id="clear-jd" type="button">Clear</button>
+      </div>
+    </div>
+    <div>
+      <label for="cv">Your resume</label>
+      <textarea id="cv" spellcheck="false"></textarea>
+      <div class="row">
+        <label class="file">Upload .txt / .pdf<input type="file" id="cv-file" accept=".txt,.md,.pdf,text/plain,application/pdf"></label>
+        <button id="clear-cv" type="button">Clear</button>
+      </div>
+    </div>
+  </div>
+  <div class="row">
+    <button class="primary" id="run" type="button">Check again</button>
+    <button id="sample" type="button">Load the sample</button>
+    <span class="status" id="status">Results update as you type.</span>
+  </div>
+</div>
+
+<footer class="band">Day 004 of <a href="../">Daily Build</a>. The sample job post and resume are made up. The same JavaScript modules power the command-line version: <a href="https://github.com/shishirashree/daily-builds/tree/main/004-resume-gap-checker">source and README</a>.</footer>
+
+<script type="module">
+import { analyze } from './src/gap.js';
+import { findInSentence } from './src/match.js';
+import { detectHeading, segment } from './src/text.js';
+import { CATEGORY_LABELS } from './src/lexicon.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TIER = { must: 'Must have', should: 'Important', nice: 'Nice to have' };
+const COLOR = { must: 'var(--red)', should: 'var(--blue)', nice: 'var(--amber)' };
+
+function render() {
+  const jd = $('jd').value, cv = $('cv').value;
+  let r;
+  try {
+    r = analyze(jd, cv);
+  } catch (e) {
+    $('warnings').innerHTML = `<p class="warn err">${esc(e.message)}</p>`;
+    $('score').innerHTML = ''; $('route').innerHTML = ''; $('post').innerHTML = ''; $('matched').innerHTML = ''; $('terms').innerHTML = '';
+    return;
+  }
+  const all = [...r.matched, ...r.missing];
+  const total = all.reduce((s, x) => s + x.importance, 0) || 1;
+  const pct = (w) => (w / total) * 100;
+
+  // Score strip: the whole line is every weighted ask; coloured parts are what you cover.
+  const cov = r.coverage;
+  const seg = (list, col) => list.map((x) => `<i style="width:${pct(x.importance)}%;background:${col}" title="${esc(x.name)}"></i>`).join('');
+  $('score').innerHTML = `
+    <div><span>Match</span><div class="big">${r.score}%</div></div>
+    <div><span>Must-haves</span><b>${cov.must.matched} / ${cov.must.total}</b></div>
+    <div><span>Important</span><b>${cov.should.matched} / ${cov.should.total}</b></div>
+    <div><span>Nice to have</span><b>${cov.nice.matched} / ${cov.nice.total}</b></div>
+    <div class="track" role="img" aria-label="${r.score}% of the job's weighted asks covered">${seg(r.matched, 'var(--green)')}</div>
+    <div class="legend"><span><i style="background:var(--green)"></i>covered, by weight</span><span><i style="background:var(--rule)"></i>not shown in your resume</span></div>`;
+
+  $('warnings').innerHTML = r.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('');
+
+  // Route: missing skills as stops, cumulative score after each.
+  let run = r.score, html = '', lastTier = null;
+  for (const m of r.missing) {
+    if (m.tier !== lastTier) { html += `<li class="tier" style="--c:${COLOR[m.tier]}">${TIER[m.tier]}</li>`; lastTier = m.tier; }
+    const gain = pct(m.importance);
+    run = Math.min(100, run + gain);
+    html += `<li class="stop ${m.tier}"><div class="t"><b>${esc(m.jdTerm)}</b><span class="gain">+${Math.max(1, Math.round(gain))}% → ${Math.round(run)}%</span></div>
+      <div class="meta">${esc(CATEGORY_LABELS[m.category] ?? m.category)}${m.years ? ` · asks for ${m.years}+ years` : ''}</div>
+      <q>${esc(m.why)}</q></li>`;
+  }
+  html += `<li class="stop end"><div class="t"><b>${r.missing.length ? 'Full coverage' : 'Nothing missing'}</b></div><div class="meta">${r.missing.length ? 'Only add what you can talk about in an interview.' : 'Every skill this checker recognised in the post is in your resume.'}</div></li>`;
+  $('route').innerHTML = html;
+  $('route-title').textContent = r.missing.length ? `${r.missing.length} gap${r.missing.length === 1 ? '' : 's'} on your route to a stronger match` : 'No gaps found';
+
+  // Marked-up job post.
+  const status = new Map();
+  for (const m of r.matched) status.set(m.name, m.phrasing ? 'word' : 'have');
+  for (const m of r.missing) status.set(m.name, m.tier === 'nice' ? 'nice' : 'miss');
+  const ignoredLines = new Set(segment(jd, 'jd').filter((s) => s.section === 'about' || s.section === 'benefits').map((s) => s.line));
+  $('post').innerHTML = jd.replace(/\r\n?/g, '\n').split('\n').map((line, i) => {
+    if (!line.trim()) return '';
+    if (detectHeading(line, 'jd')) return `<p class="h">${esc(line.trim())}</p>`;
+    let out = '', at = 0;
+    for (const f of findInSentence(line)) {
+      const st = status.get(f.name);
+      if (!st) continue;
+      out += esc(line.slice(at, f.start)) + `<mark class="${st}" title="${esc(f.name)}">${esc(f.surface)}</mark>`;
+      at = f.end;
+    }
+    return `<p class="${ignoredLines.has(i + 1) ? 'ignored' : ''}">${out + esc(line.slice(at))}</p>`;
+  }).join('');
+
+  $('matched-title').textContent = `What you already cover (${r.matched.length})`;
+  $('matched').innerHTML = r.matched.map((m) => {
+    const notes = [];
+    if (m.coveredBy) notes.push(`<small>The post accepts ${esc(m.coveredBy)} instead, which you have.</small>`);
+    if (m.phrasing) notes.push(`<small class="fix">Write "${esc(m.phrasing.jd)}": you wrote "${esc(m.phrasing.resume.join('", "'))}", which a literal keyword filter won't match.</small>`);
+    if (m.listedOnly) notes.push(`<small class="fix">Only in your skills list. Add a bullet that shows you using it.</small>`);
+    return `<li><span class="ok" aria-label="have">✓</span><div><b>${esc(m.name)}</b> <small style="display:inline">${TIER[m.tier].toLowerCase()}</small>${notes.join('')}</div></li>`;
+  }).join('') || '<li><span></span><div>None of the post\'s skills were found in the resume.</div></li>';
+
+  $('terms').innerHTML = r.keywords.map((k) => `<li><span class="${k.inResume ? 'ok' : 'no'}" aria-label="${k.inResume ? 'in resume' : 'not in resume'}">${k.inResume ? '✓' : '✗'}</span><div>${esc(k.term)} <small style="display:inline">×${k.count}</small></div></li>`).join('')
+    || '<li><span></span><div>No other repeated terms.</div></li>';
+}
+
+let timer;
+const schedule = () => { clearTimeout(timer); timer = setTimeout(render, 250); };
+$('jd').addEventListener('input', schedule);
+$('cv').addEventListener('input', schedule);
+$('run').addEventListener('click', render);
+$('clear-jd').addEventListener('click', () => { $('jd').value = ''; render(); $('jd').focus(); });
+$('clear-cv').addEventListener('click', () => { $('cv').value = ''; render(); $('cv').focus(); });
+
+async function loadSample() {
+  $('status').textContent = 'Loading the sample…';
+  try {
+    const [a, b] = await Promise.all(['samples/job-backend-engineer.txt', 'samples/resume-priya.txt'].map(async (p) => {
+      const res = await fetch(p);
+      if (!res.ok) throw new Error(`${p}: HTTP ${res.status}`);
+      return res.text();
+    }));
+    $('jd').value = a; $('cv').value = b;
+    $('status').textContent = 'Sample loaded. Paste your own texts to replace it.';
+    render();
+  } catch (e) {
+    $('warnings').innerHTML = `<p class="warn err">Couldn't load the sample (${esc(e.message)}). Paste a job description and resume below.</p>`;
+    $('status').textContent = '';
+  }
+}
+$('sample').addEventListener('click', loadSample);
+
+// PDF text extraction with pdf.js, loaded only when someone uploads a PDF.
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+let pdfReady;
+function loadPdfJs() {
+  return (pdfReady ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = PDFJS + 'pdf.min.js';
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; resolve(window.pdfjsLib); };
+    s.onerror = () => { pdfReady = null; reject(new Error('could not load the PDF reader; paste the text instead')); };
+    document.head.appendChild(s);
+  }));
+}
+async function pdfText(file) {
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pages = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const content = await (await doc.getPage(p)).getTextContent();
+    pages.push(content.items.map((it) => it.str + (it.hasEOL ? '\n' : '')).join(''));
+  }
+  return pages.join('\n');
+}
+function wireUpload(inputId, areaId) {
+  $(inputId).addEventListener('change', async (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    $('status').textContent = `Reading ${file.name}…`;
+    try {
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      if (!isPdf && !/^text\/|^$/.test(file.type) && !/\.(txt|md)$/i.test(file.name)) throw new Error('use a .txt, .md or .pdf file (for Word, save as PDF first)');
+      const text = isPdf ? await pdfText(file) : await file.text();
+      if (!text.trim()) throw new Error(isPdf ? 'no text found; it may be a scanned image. Paste the text instead' : 'the file is empty');
+      $(areaId).value = text;
+      $('status').textContent = `Loaded ${file.name}.`;
+      render();
+    } catch (e) {
+      $('status').textContent = '';
+      $('warnings').innerHTML = `<p class="warn err">Couldn't read ${esc(file.name)}: ${esc(e.message)}.</p>`;
+    }
+    ev.target.value = '';
+  });
+}
+wireUpload('jd-file', 'jd');
+wireUpload('cv-file', 'cv');
+
+loadSample();
+</script>
+</body>
+</html>

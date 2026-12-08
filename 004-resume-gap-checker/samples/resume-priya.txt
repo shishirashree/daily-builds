@@ -1,0 +1,28 @@
+Priya Sharma (SAMPLE resume, fictional person)
+Bengaluru · priya.sample@example.com · github.com/example
+
+Summary
+Backend developer with 3 years of experience building Python services for e-commerce.
+
+Skills
+Languages: Python, JavaScript, SQL
+Frameworks: Django, Django REST Framework, Flask
+Databases: Postgres, MySQL, Redis
+Tools: Git, Docker, k8s, Jenkins, Linux
+
+Experience
+Software Engineer, ShopKart Retail (fictional), Bengaluru | Jul 2023 - Present
+- Built order and refund microservices in Django serving 2M requests/day.
+- Designed RESTful APIs for the seller dashboard and mobile apps.
+- Cut checkout latency by 40% by adding Redis caching and fixing N+1 queries in Postgres.
+- Wrote unit tests with pytest and set up Jenkins pipelines for continuous integration.
+
+Associate Developer, DataNest Solutions (fictional), Pune | Jun 2022 - Jun 2023
+- Maintained Flask services and MySQL reporting jobs.
+- Worked with product and QA teams in two-week sprints.
+
+Projects
+Expense Splitter - Python CLI that settles group expenses with the fewest transfers.
+
+Education
+B.E. Computer Engineering, Pune University, 2022 - CGPA 8.4

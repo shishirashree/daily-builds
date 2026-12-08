@@ -1,0 +1,13 @@
+{
+  "name": "resume-gap-checker",
+  "version": "1.0.0",
+  "description": "Compare a resume with a job description: missing skills ranked by importance, wording mismatches ATS filters trip on, and skills you list but never show.",
+  "type": "module",
+  "bin": { "resume-gap": "cli.js" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node cli.js samples/job-backend-engineer.txt samples/resume-priya.txt"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
