@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Downloads Organizer</title>
+<meta name="claude:search" content="A preview of how the tidy command-line tool would sort a messy Downloads folder into Images, Documents, Installers and other folders, with byte-identical duplicates set aside. Shows a sample folder as a wall of labelled folders plus the full move plan; you can pick your own folder and change the layout. A file organizer and duplicate finder demo running Go compiled to WebAssembly.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, a careful person about to let a tool move their files
+   IDEA a filing cabinet wall: every loose download gets a labelled folder; copies go in a hatched tray
+   PICTURE the folder wall itself, each folder a tabbed card holding its files, drawn from the live plan
+   COLOUR white / near-black, ink black, mint #b8f5d0 field for the totals, red for "left alone"
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT laptop: title left + mint totals right, controls strip, folder wall full width, plan table, how-to; phone: stacked same order */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0d0d);--ink:light-dark(#0b0b0b,#f1f3f2);--grey:light-dark(#5b605e,#a2a9a6);--rule:light-dark(#dcdfdd,#2a2e2c);--panel:light-dark(#f4f6f5,#161918);--mint:#b8f5d0;--mintInk:light-dark(#0b0b0b,#b8f5d0);--mintBg:light-dark(#b8f5d0,#123323);--red:light-dark(#d4231a,#ff6a5f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
+h1{font-size:clamp(34px,4.6vw,50px);line-height:1.05;margin:0}
+h2{font-size:24px;line-height:1.15;margin:0 0 6px}
+.lede{color:var(--grey);margin:12px 0 0;max-width:60ch}
+.lede code,code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+header{display:grid;gap:20px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){header{grid-template-columns:minmax(0,6fr) minmax(0,5fr);align-items:stretch}}
+.totals{background:var(--mintBg);color:var(--mintInk);border-radius:6px;padding:20px 22px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px;align-content:end}
+.totals .lead{grid-column:1/-1}
+.num{font-weight:700;font-size:28px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lead .num{font-size:clamp(52px,7vw,76px)}
+.totals span{display:block;font-size:14px;margin-top:4px}
+.controls{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;padding-block:16px;border-block:1px solid var(--rule)}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:6px;overflow:hidden}
+.seg label{padding:9px 12px;font-size:15px;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--ink);color:var(--bg)}
+.seg label:has(input:focus-visible){outline:3px solid var(--mint);outline-offset:-3px}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--ink)}
+.age input{width:4.5em;font:16px Inter,sans-serif;padding:7px 8px;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink)}
+.btn{font:500 15px Inter,sans-serif;padding:10px 16px;min-height:44px;border-radius:6px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:hover{opacity:.85}.btn:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.picks{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto}
+.status{font-size:14px;color:var(--grey);margin:10px 0 0}
+.status b{color:var(--ink)}
+.err{margin:12px 0 0;padding:10px 14px;border-left:4px solid var(--red);background:var(--panel)}
+.wall{display:grid;gap:22px 16px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-top:22px}
+.folder{position:relative;border:1.5px solid var(--ink);border-radius:0 6px 6px 6px;padding:14px 14px 12px;background:var(--bg);margin-top:16px}
+.folder::before{content:"";position:absolute;left:-1.5px;top:-17px;width:44%;height:16px;border:1.5px solid var(--ink);border-bottom:0;border-radius:6px 10px 0 0;background:inherit}
+.folder h3{font:700 19px/1.2 "Space Grotesk",Inter,sans-serif;margin:0;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.folder h3 small{font:500 14px Inter,sans-serif;color:var(--grey);white-space:nowrap}
+.folder ul{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.folder li{display:flex;gap:8px;justify-content:space-between;padding:4px 0;border-top:1px solid var(--rule)}
+.folder li span{overflow-wrap:anywhere}
+.folder li em{font-style:normal;color:var(--grey);white-space:nowrap}
+.folder .sub{color:var(--grey);font-weight:500;font-size:13px;padding-top:8px;border-top:0}
+.folder.dupe{background:repeating-linear-gradient(-45deg,var(--panel) 0 6px,var(--bg) 6px 12px)}
+.folder li span small{display:block;color:var(--grey);font-size:13px}
+.folder.skip{border-style:dashed;border-color:var(--red)}.folder.skip::before{border-color:var(--red);border-style:dashed}
+.folder.skip h3{color:var(--red)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:8px 10px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:7px 10px 7px 0;vertical-align:top;overflow-wrap:anywhere}
+td.k{font-weight:700;white-space:nowrap}
+tr.duplicate td.k{color:var(--grey)}tr.skip td.k{color:var(--red)}
+td.sz{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--grey)}
+.how{display:grid;gap:24px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.how{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+pre{overflow-x:auto;background:var(--panel);padding:14px 16px;border-radius:6px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 0 0}
+.how p,.how li{color:var(--grey)}
+.how ul{padding-left:20px}
+footer{color:var(--grey);font-size:14px}
+footer a,.lede a{color:var(--ink)}
+@media(max-width:600px){.picks{margin-left:0}.totals{grid-template-columns:repeat(3,minmax(0,1fr))}.num{font-size:24px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:2px 0;display:flex;gap:12px}.stack td::before{content:attr(data-l);color:var(--grey);min-width:5.5em;flex:none}.stack td.sz{text-align:left}}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <div>
+      <h1>Downloads organizer</h1>
+      <p class="lede"><code>tidy</code> files every loose download into a folder by type, sets byte-identical copies aside in <code>Duplicates/</code>, leaves half-finished downloads alone, previews everything first and can undo a run. Below is its plan for a sample messy folder. Pick your own folder to see its plan; nothing is uploaded or moved.</p>
+    </div>
+    <div class="totals" aria-live="polite">
+      <div class="lead"><div class="num" id="tFiled">20</div><span id="tFiledL">files filed into folders</span></div>
+      <div><div class="num" id="tDup">4</div><span>duplicates set aside</span></div>
+      <div><div class="num" id="tBytes">203 KB</div><span>reclaimable</span></div>
+      <div><div class="num" id="tSkip">3</div><span>left alone</span></div>
+    </div>
+  </header>
+
+  <form class="controls" id="opts">
+    <div class="seg" role="radiogroup" aria-label="Folder layout">
+      <label><input type="radio" name="layout" id="lType" value="type" checked>By type</label>
+      <label><input type="radio" name="layout" id="lTypeMonth" value="type-month">Type, then month</label>
+      <label><input type="radio" name="layout" id="lMonth" value="month">By month</label>
+    </div>
+    <label class="chk"><input type="checkbox" id="dupes" checked>Set duplicates aside</label>
+    <label class="chk age">Skip files changed in the last <input type="number" id="minAge" min="0" step="1" value="5" inputmode="numeric"> min</label>
+    <div class="picks">
+      <label class="btn" for="pickDir" tabindex="0">Pick a folder</label>
+      <input type="file" id="pickDir" webkitdirectory multiple hidden>
+      <label class="btn ghost" for="pickFiles" tabindex="0">Pick files</label>
+      <input type="file" id="pickFiles" multiple hidden>
+      <button type="button" class="btn ghost" id="reset" hidden>Back to sample</button>
+    </div>
+  </form>
+  <p class="status" id="status">Showing the plan the CLI made for the <b>sample folder</b>. Loading the Go planner…</p>
+  <div class="err" id="err" role="alert" hidden></div>
+
+  <div class="wall" id="wall"></div>
+</div>
+
+<div class="band">
+  <h2>Every step, before anything moves</h2>
+  <p class="lede" style="margin:0 0 12px">This is what <code>tidy plan</code> prints. <code>tidy apply</code> does exactly this and never overwrites a file: name clashes get a <code>(1)</code> suffix.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Action</th><th>File</th><th>Goes to</th><th>Why</th><th style="text-align:right">Size</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+
+<div class="band how">
+  <div>
+    <h2>Run it on your real Downloads</h2>
+    <pre>go install github.com/shishirashree/daily-builds/005-downloads-organizer/cmd/tidy@latest
+tidy                  # preview ~/Downloads, changes nothing
+tidy apply            # do it, writes an undo log
+tidy undo             # put everything back</pre>
+    <p>Or from a clone: <code>go run ./cmd/tidy make-sample /tmp/dl &amp;&amp; go run ./cmd/tidy /tmp/dl</code></p>
+  </div>
+  <div>
+    <h2>Why it's safe to let it loose</h2>
+    <ul>
+      <li>Duplicates are moved to <code>Duplicates/</code>, never deleted. You empty it when you've looked.</li>
+      <li>The original keeps its clean name: <code>report.pdf</code> wins over <code>report (1).pdf</code>, then the oldest copy.</li>
+      <li>Only files that share a size are hashed (SHA-256), so a 40 GB folder scans in seconds.</li>
+      <li><code>.crdownload</code>, <code>.part</code>, Office <code>~$</code> lock files and anything changed in the last 5 minutes are skipped.</li>
+      <li>Undo refuses to overwrite a file that has since taken an old name, and keeps its log if anything couldn't be restored.</li>
+    </ul>
+  </div>
+</div>
+<footer class="band">Day 005 of <a href="../">Daily Build</a> · <a href="https://github.com/shishirashree/daily-builds/tree/main/005-downloads-organizer">Source and tests</a> · The planner on this page is the same Go package as the CLI, compiled to WebAssembly. Sample folder is made up.</footer>
+
+<script src="web/sample.js"></script>
+<script src="web/wasm_exec.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const human = n => { const u = ['B','KB','MB','GB','TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return i ? n.toFixed(n < 10 ? 1 : 0) + ' ' + u[i] : n + ' B'; };
+const ORDER = ['Images','Videos','Audio','Documents','Spreadsheets','Presentations','Ebooks','Archives','Installers','Code','Fonts','Torrents','Other'];
+const KIND = {move:'Move', duplicate:'Set aside', skip:'Leave'};
+
+let state = {source:'sample', label:'sample folder', files:null};
+let ready = false;
+
+function showError(msg){ $('err').textContent = msg; $('err').hidden = !msg; }
+
+function sampleFiles(){
+  const now = Date.now();
+  return SAMPLE_FILES.files.map(f => {
+    const body = f.content.repeat(Math.max(1, f.repeat));
+    return {name:f.name, size:new TextEncoder().encode(body).length,
+      modified: f.modified ? Date.parse(f.modified) : now - f.minutesAgo*60000,
+      read: async () => new TextEncoder().encode(body)};
+  });
+}
+
+async function sha256(bytes){
+  const d = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// Same rule as the CLI's disk.Scan: only files that share a size can be duplicates, so only they are read.
+async function withHashes(files){
+  const bySize = new Map();
+  files.forEach(f => bySize.set(f.size, (bySize.get(f.size)||0) + 1));
+  return Promise.all(files.map(async f => {
+    const e = {name:f.name, size:f.size, modified:f.modified};
+    if (bySize.get(f.size) > 1) e.hash = await sha256(await f.read());
+    return e;
+  }));
+}
+
+function opts(){
+  const v = $('minAge').value.trim(), m = Number(v);
+  if (v === '' || !Number.isFinite(m) || m < 0) throw new Error('“Skip files changed in the last … min” needs a number of minutes, 0 or more.');
+  return {layout: document.querySelector('input[name=layout]:checked').value, keepDuplicates: !$('dupes').checked,
+    minAgeMinutes: m, nowMs: Date.now(), tzOffsetMinutes: -new Date().getTimezoneOffset()};
+}
+
+let entriesCache = null;
+async function recompute(){
+  let o;
+  try { o = opts(); showError(''); } catch (e) { showError(e.message); return; }
+  if (!ready) {
+    const isDefault = o.layout === 'type' && !o.keepDuplicates && o.minAgeMinutes === 5;
+    if (state.source === 'sample' && isDefault) render(SAMPLE_PLAN);
+    return;
+  }
+  if (!entriesCache) entriesCache = await withHashes(state.files || (state.files = sampleFiles()));
+  const plan = tidyPlan(entriesCache, o);
+  if (plan.error) { showError(plan.error); return; }
+  render(plan);
+}
+
+function render(p){
+  const acts = p.actions || [];
+  $('tFiled').textContent = p.moves;
+  $('tFiledL').textContent = (p.moves === 1 ? 'file' : 'files') + ' filed into folders';
+  $('tDup').textContent = p.duplicates;
+  $('tBytes').textContent = human(p.reclaimableBytes);
+  $('tSkip').textContent = p.skipped;
+
+  const groups = new Map();
+  for (const a of acts) {
+    if (a.kind === 'skip') continue;
+    const [top, ...rest] = a.to.split('/');
+    if (!groups.has(top)) groups.set(top, []);
+    groups.get(top).push({a, rel: rest.join('/')});
+  }
+  const rank = k => k === 'Duplicates' ? 1e4 : ORDER.includes(k) ? ORDER.indexOf(k) : 100;
+  const keys = [...groups.keys()].sort((x,y) => rank(x) - rank(y) || x.localeCompare(y));
+  const li = ({a, rel}) => {
+    const sub = a.kind === 'duplicate' ? `<small>copy of ${esc(a.duplicateOf)}</small>` : a.reason ? `<small>${esc(a.reason)}</small>` : '';
+    return `<li><span>${esc(rel)}${sub}</span><em>${human(a.size)}</em></li>`;
+  };
+  const card = k => {
+    const items = groups.get(k).sort((x,y) => x.rel.localeCompare(y.rel));
+    let body = '', lastDir = null;
+    for (const it of items) {
+      const i = it.rel.lastIndexOf('/'), dir = i < 0 ? '' : it.rel.slice(0, i);
+      if (dir !== lastDir && dir) body += `<li class="sub">${esc(dir)}/</li>`;
+      lastDir = dir;
+      body += li({a: it.a, rel: i < 0 ? it.rel : it.rel.slice(i+1)});
+    }
+    const bytes = items.reduce((s, it) => s + it.a.size, 0);
+    return `<section class="folder${k === 'Duplicates' ? ' dupe' : ''}"><h3>${esc(k)}/<small>${items.length} · ${human(bytes)}</small></h3><ul>${body}</ul></section>`;
+  };
+  const skips = acts.filter(a => a.kind === 'skip');
+  let html = keys.map(card).join('');
+  if (skips.length) html += `<section class="folder skip"><h3>Left where it is<small>${skips.length}</small></h3><ul>${skips.map(a => `<li><span>${esc(a.from)}<small style="display:block;color:var(--grey)">${esc(a.reason)}</small></span><em>${human(a.size)}</em></li>`).join('')}</ul></section>`;
+  if (!acts.length) html = `<section class="folder"><h3>Nothing to file</h3><ul><li><span>This folder has no loose files at its top level.</span></li></ul></section>`;
+  $('wall').innerHTML = html;
+
+  $('rows').innerHTML = acts.map(a => `<tr class="${a.kind}"><td class="k" data-l="Action">${KIND[a.kind]}</td><td data-l="File">${esc(a.from)}</td><td data-l="Goes to">${a.to ? esc(a.to) : '—'}</td><td data-l="Why">${esc(a.kind === 'duplicate' ? 'same bytes as ' + a.duplicateOf : a.reason || '')}</td><td class="sz" data-l="Size">${human(a.size)}</td></tr>`).join('');
+}
+
+function setStatus(){
+  const who = state.source === 'sample' ? 'the <b>sample folder</b>' : `<b>${esc(state.label)}</b> (read in your browser, nothing uploaded or moved)`;
+  $('status').innerHTML = ready ? `Plan for ${who}, made live by the Go planner running as WebAssembly.`
+    : `Showing the plan the CLI made for ${who}. Loading the Go planner…`;
+}
+
+async function useUpload(list, fromDir){
+  let files = [...list];
+  let dropped = 0, label = 'the files you picked';
+  if (fromDir && files.length) {
+    label = (files[0].webkitRelativePath || '').split('/')[0] + '/' || 'your folder';
+    const top = files.filter(f => (f.webkitRelativePath || f.name).split('/').length <= 2);
+    dropped = files.length - top.length; files = top;
+  }
+  if (!files.length) { showError(dropped ? 'That folder only has sub-folders. tidy files the loose files at the top of a folder; pick the folder that holds them.' : 'No files were picked.'); return; }
+  if (!ready) { showError('The Go planner is still loading. Try again in a moment.'); return; }
+  state = {source:'yours', label, files: files.map(f => ({name:f.name, size:f.size, modified:f.lastModified, read: async () => new Uint8Array(await f.arrayBuffer())}))};
+  entriesCache = null;
+  $('status').innerHTML = `Hashing files that share a size in <b>${esc(label)}</b>…`;
+  try { await recompute(); } catch (e) { showError('Could not read those files: ' + e.message); }
+  setStatus();
+  if (dropped) $('status').innerHTML += ` ${dropped} file${dropped === 1 ? '' : 's'} already in sub-folders ${dropped === 1 ? 'was' : 'were'} left out, as the CLI does.`;
+  $('reset').hidden = false;
+}
+
+$('opts').addEventListener('submit', e => e.preventDefault());
+$('opts').addEventListener('change', e => { if (!e.target.type || e.target.type !== 'file') recompute(); });
+$('minAge').addEventListener('input', recompute);
+$('pickDir').addEventListener('change', e => useUpload(e.target.files, true));
+$('pickFiles').addEventListener('change', e => useUpload(e.target.files, false));
+for (const id of ['pickDir','pickFiles']) document.querySelector(`label[for=${id}]`).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(id).click(); } });
+$('reset').addEventListener('click', () => { state = {source:'sample', label:'sample folder', files:null}; entriesCache = null; $('reset').hidden = true; showError(''); setStatus(); recompute(); });
+
+render(SAMPLE_PLAN);
+
+window.onTidyReady = () => { ready = true; setStatus(); recompute().catch(e => showError(e.message)); };
+(async () => {
+  try {
+    const go = new Go();
+    const resp = fetch('web/tidy.wasm');
+    let inst;
+    try { inst = await WebAssembly.instantiateStreaming(resp, go.importObject); }
+    catch { inst = await WebAssembly.instantiate(await (await fetch('web/tidy.wasm')).arrayBuffer(), go.importObject); }
+    go.run(inst.instance);
+  } catch (e) {
+    $('status').innerHTML = 'Showing the plan the CLI made for the <b>sample folder</b>.';
+    showError('The Go planner could not load in this browser (' + e.message + '). The sample plan above is still the CLI’s real output; layout changes and your own folder need the planner.');
+  }
+})();
+}
+</script>
+</body>
+</html>
