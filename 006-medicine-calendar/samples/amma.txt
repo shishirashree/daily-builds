@@ -1,0 +1,16 @@
+# SAMPLE prescription (made up) for an elderly parent after a hospital visit.
+# One medicine per line: name | when | food | how long | stock (optional)
+patient: Amma
+start: 2026-12-11
+night: 21:30
+alarms: 0, 10
+refill: 3
+
+Metformin 500mg      | 1-0-1 | after food  | 30 days | stock 20
+Amlodipine 5mg       | 1-0-0 | ongoing     | stock 24
+Pantoprazole 40mg    | OD    | before food | 14 days
+Prednisolone 10mg    | 2-0-0 for 5 days then 1-0-0 for 5 days then 1/2-0-0 for 4 days | after food
+Azithromycin 500mg   | once daily | 3 days | note: finish the full course
+Vitamin D3 60000 IU  | 1 sachet | weekly on sunday | 8 weeks | with milk
+Cough syrup          | 10 ml | TDS | 5 days
+Paracetamol 650mg    | SOS | max 3 a day, 6 hours apart

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Medicine Calendar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE care: a son or daughter setting up a parent's medicines
+   IDEA the weekly pill organiser on the kitchen counter, made printable and synced to the phone
+   PICTURE a 7-day pill box: one compartment per day, a row per dose time
+   COLOUR pharmacy green on paper, amber only for "buy more"
+   TYPE Bricolage Grotesque + IBM Plex Mono for clock times */
+:root{color-scheme:light;--bg:#f6f3ea;--paper:#fffdf7;--ink:#17231d;--muted:#5d6a63;--green:#17694a;--green-soft:#dcebe2;--amber:#a14d06;--amber-soft:#fbe8cf;--rule:#ddd6c4;--red:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101613;--paper:#17201b;--ink:#ecf1ed;--muted:#9fb0a6;--green:#5fcf9a;--green-soft:#1d3a2c;--amber:#f3a65a;--amber-soft:#3a2a17;--rule:#2b3830;--red:#ff8a80}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101613;--paper:#17201b;--ink:#ecf1ed;--muted:#9fb0a6;--green:#5fcf9a;--green-soft:#1d3a2c;--amber:#f3a65a;--amber-soft:#3a2a17;--rule:#2b3830;--red:#ff8a80}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin:0 auto;padding:clamp(20px,4vw,48px) max(16px,4vw,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;justify-content:space-between;margin-bottom:28px}
+h1{font-size:clamp(34px,5.5vw,60px);font-weight:800;letter-spacing:-.03em;line-height:1;margin:0}
+h1 span{color:var(--green)}
+.lede{margin:10px 0 0;max-width:62ch;color:var(--muted)}
+.status{font-size:14px;color:var(--muted)}
+.status b{color:var(--green)}
+.grid{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+.out{order:-1}
+@media(min-width:1000px){.grid{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}.out{order:0}}
+h2{font-size:22px;font-weight:750;letter-spacing:-.01em;margin:0 0 12px}
+.panel{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:18px}
+label{font-weight:650;font-size:15px}
+textarea{width:100%;min-height:360px;margin-top:8px;font:13.5px/1.6 "IBM Plex Mono",ui-monospace,monospace;padding:12px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;white-space:pre;overflow-x:auto}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button,.file{font:650 15px "Bricolage Grotesque",system-ui,sans-serif;min-height:44px;padding:10px 16px;border:1.5px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;position:relative}
+button.primary{background:var(--green);border-color:var(--green);color:var(--paper)}
+button:hover,.file:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button:focus-visible,.file:focus-within,textarea:focus-visible,select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+select{font:inherit;min-height:44px;padding:8px 10px;border:1.5px solid var(--rule);border-radius:10px;background:var(--paper);color:var(--ink)}
+.error{margin-top:12px;padding:12px 14px;border-radius:10px;border-left:5px solid var(--red);background:var(--bg);color:var(--red);font-weight:600}
+.help{font-size:14px;color:var(--muted);margin-top:16px}
+.help code{font-family:"IBM Plex Mono",monospace;font-size:12.5px;background:var(--bg);padding:1px 5px;border-radius:4px;color:var(--ink)}
+.help dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:8px 0 0}
+.help dd{margin:0}
+.out.stale{opacity:.45}
+.calbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;background:var(--green);color:var(--paper);border-radius:14px;padding:16px 18px;margin-bottom:24px}
+.calbar .big{font-size:clamp(22px,3vw,30px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.calbar small{display:block;font-size:14px;font-weight:500;opacity:.85;letter-spacing:0}
+.calbar button{border-color:var(--paper);color:var(--paper)}
+.calbar button.primary{background:var(--paper);color:var(--green)}
+.calbar button:hover{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.calbar .opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.week{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-bottom:28px}
+.day{background:var(--paper);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.day h3{margin:0;font-size:15px;font-weight:750;padding:8px 12px;background:var(--green-soft);display:flex;justify-content:space-between;gap:8px}
+.day h3 span{font-weight:500;color:var(--muted)}
+.slot{padding:8px 12px;border-top:1px dashed var(--rule)}
+.slot:first-of-type{border-top:0}
+.time{font:600 14px "IBM Plex Mono",monospace;color:var(--green)}
+.slot ul{list-style:none;margin:2px 0 0;padding:0;font-size:14px;line-height:1.35}
+.slot li{padding:2px 0}
+.slot li i{font-style:normal;color:var(--muted);font-size:12.5px;display:block}
+.none{padding:12px;color:var(--muted);font-size:14px}
+.meds{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.meds li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:2px 16px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.meds .nm{font-weight:750;font-size:17px}
+.meds .sc{font:500 13.5px "IBM Plex Mono",monospace;color:var(--muted)}
+.meds .when{text-align:right;font-size:14px;color:var(--muted)}
+.meds .when b{color:var(--ink);font-weight:650}
+.refill{grid-column:1/-1;margin-top:6px;padding:8px 12px;border-radius:8px;background:var(--amber-soft);color:var(--amber);font-weight:600;font-size:14px}
+.sos{grid-column:1/-1;font-size:14px;color:var(--muted)}
+.warn{color:var(--amber);font-weight:600}
+footer{color:var(--muted);font-size:14px;margin-top:36px;border-top:1px solid var(--rule);padding-top:16px}
+footer a{color:var(--ink)}
+@media(max-width:600px){textarea{min-height:260px;font-size:12.5px}.meds li{grid-template-columns:minmax(0,1fr)}.meds .when{text-align:left}.week{grid-template-columns:minmax(0,1fr)}}
+@media print{
+  body{background:#fff;color:#000}
+  header .status,.editor,.calbar,footer,.noprint{display:none!important}
+  .grid{display:block}.week{grid-template-columns:repeat(4,1fr)}.day{break-inside:avoid}
+  .slot li::before{content:"☐ "}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Medicine <span>calendar</span></h1>
+      <p class="lede">Type a prescription the way the doctor wrote it (<code>1-0-1</code>, <code>BD</code>, <code>SOS</code>, tapering doses) and get phone reminders for every dose, a printable week chart, and the day to buy more before the strip runs out. Runs in your browser; nothing is uploaded.</p>
+    </div>
+    <div class="status" id="status" role="status">Loading the Python engine…</div>
+  </header>
+
+  <div class="grid">
+    <section class="panel editor" aria-labelledby="ed-title">
+      <h2 id="ed-title">Prescription</h2>
+      <label for="rx">One medicine per line, fields separated by <code>|</code>. The sample is made up.</label>
+      <textarea id="rx" spellcheck="false"># SAMPLE prescription (made up) for an elderly parent after a hospital visit.
+# One medicine per line: name | when | food | how long | stock (optional)
+patient: Amma
+start: 2026-12-11
+night: 21:30
+alarms: 0, 10
+refill: 3
+
+Metformin 500mg      | 1-0-1 | after food  | 30 days | stock 20
+Amlodipine 5mg       | 1-0-0 | ongoing     | stock 24
+Pantoprazole 40mg    | OD    | before food | 14 days
+Prednisolone 10mg    | 2-0-0 for 5 days then 1-0-0 for 5 days then 1/2-0-0 for 4 days | after food
+Azithromycin 500mg   | once daily | 3 days | note: finish the full course
+Vitamin D3 60000 IU  | 1 sachet | weekly on sunday | 8 weeks | with milk
+Cough syrup          | 10 ml | TDS | 5 days
+Paracetamol 650mg    | SOS | max 3 a day, 6 hours apart
+</textarea>
+      <div id="err" class="error" role="alert" hidden></div>
+      <div class="btns">
+        <label class="file">Open .txt file<input type="file" id="file" accept=".txt,text/plain"></label>
+        <button type="button" id="blank">Start blank</button>
+        <button type="button" id="reset">Restore sample</button>
+      </div>
+      <div class="help">
+        <b>When</b>
+        <dl>
+          <dt><code>1-0-1</code></dt><dd>morning-afternoon-night; 4 parts adds evening; <code>1/2</code>, <code>½</code>, <code>1½</code> work</dd>
+          <dt><code>OD BD TDS QID HS</code></dt><dd>once / twice / three / four times a day, bedtime</dd>
+          <dt><code>every 6 hours</code></dt><dd>from the morning time, or <code>every 8 hours starting 06:00</code></dd>
+          <dt><code>at 07:30, 9pm</code></dt><dd>exact clock times</dd>
+          <dt><code>alternate days</code></dt><dd>or <code>every 3 days</code>, <code>weekly on sunday</code>, <code>on mon and thu</code></dd>
+          <dt><code>A then B</code></dt><dd>dose changes: <code>2-0-0 for 5 days then 1-0-0 for 5 days</code></dd>
+          <dt><code>SOS</code></dt><dd>as needed, no reminders</dd>
+        </dl>
+        <b style="display:block;margin-top:12px">Also</b>
+        <dl>
+          <dt><code>5 days</code></dt><dd>or <code>2 weeks</code>, <code>1 month</code>, <code>until 2027-01-31</code>, <code>ongoing</code></dd>
+          <dt><code>before food</code></dt><dd>moves the reminder 30 min earlier (<code>before food: 45</code> to change)</dd>
+          <dt><code>10 ml</code></dt><dd>amount per dose (tabs, caps, ml, drops, puffs, units, sachets)</dd>
+          <dt><code>stock 20</code></dt><dd>what you have; gives a run-out and refill date</dd>
+          <dt><code>night: 21:30</code></dt><dd>settings: <code>patient</code>, <code>start</code>, slot times, <code>alarms: 0, 10</code>, <code>refill: 3</code></dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="out" id="out" aria-labelledby="cal-title">
+      <div class="calbar">
+        <div class="big" id="cal-title"><span id="evcount">13 reminders</span><small id="calsub"></small></div>
+        <div class="opts">
+          <select id="mode" aria-label="Reminder style">
+            <option value="combined">One reminder per time of day</option>
+            <option value="separate">One reminder per medicine</option>
+          </select>
+          <button type="button" class="primary" id="dl">Download .ics</button>
+          <button type="button" id="print">Print week chart</button>
+        </div>
+      </div>
+
+      <h2 id="week-title">First 7 days</h2>
+      <div class="week" id="week"></div>
+
+      <h2>Medicines</h2>
+      <ul class="meds" id="meds"></ul>
+      <p class="warn" id="warns"></p>
+    </section>
+  </div>
+
+  <footer>Day 006 of <a href="https://github.com/shishirashree/daily-builds">Daily Build</a>. The same Python package as the command-line tool runs here via Pyodide. Import the .ics in Google Calendar (Settings → Import &amp; export), Apple Calendar or Outlook. This is a reminder tool, not medical advice: check every line against the prescription. <a href="https://github.com/shishirashree/daily-builds/tree/main/006-medicine-calendar">Source and README</a>.</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/pyodide@0.26.4/pyodide.js"></script>
+<script>
+{
+const SAMPLE_RESULT = {"patient": "Amma", "start": "2026-12-11", "medicines": [{"name": "Metformin 500mg", "schedule": "1-0-1", "food": "after food", "note": "", "unit": "tab", "start": "2026-12-11", "end": "2027-01-09", "ongoing": false, "as_needed": false, "total": "60 tabs", "per_month": null, "stock": "20 tabs", "runs_out": "2026-12-21 08:00", "refill_on": "2026-12-18", "shortfall": "40 tabs", "doses": 60}, {"name": "Amlodipine 5mg", "schedule": "1-0-0", "food": "", "note": "", "unit": "tab", "start": "2026-12-11", "end": null, "ongoing": true, "as_needed": false, "total": null, "per_month": "30 tabs", "stock": "24 tabs", "runs_out": "2027-01-04 08:00", "refill_on": "2027-01-01", "shortfall": null, "doses": null}, {"name": "Pantoprazole 40mg", "schedule": "OD", "food": "before food", "note": "", "unit": "tab", "start": "2026-12-11", "end": "2026-12-24", "ongoing": false, "as_needed": false, "total": "14 tabs", "per_month": null, "stock": null, "runs_out": null, "refill_on": null, "shortfall": null, "doses": 14}, {"name": "Prednisolone 10mg", "schedule": "2-0-0 → 1-0-0 → 1/2-0-0", "food": "after food", "note": "", "unit": "tab", "start": "2026-12-11", "end": "2026-12-24", "ongoing": false, "as_needed": false, "total": "17 tabs", "per_month": null, "stock": null, "runs_out": null, "refill_on": null, "shortfall": null, "doses": 14}, {"name": "Azithromycin 500mg", "schedule": "once daily", "food": "", "note": "finish the full course", "unit": "tab", "start": "2026-12-11", "end": "2026-12-13", "ongoing": false, "as_needed": false, "total": "3 tabs", "per_month": null, "stock": null, "runs_out": null, "refill_on": null, "shortfall": null, "doses": 3}, {"name": "Vitamin D3 60000 IU", "schedule": "once weekly on Sun", "food": "with milk", "note": "", "unit": "sachet", "start": "2026-12-13", "end": "2027-01-31", "ongoing": false, "as_needed": false, "total": "8 sachets", "per_month": null, "stock": null, "runs_out": null, "refill_on": null, "shortfall": null, "doses": 8}, {"name": "Cough syrup", "schedule": "TDS", "food": "", "note": "", "unit": "ml", "start": "2026-12-11", "end": "2026-12-15", "ongoing": false, "as_needed": false, "total": "150 ml", "per_month": null, "stock": null, "runs_out": null, "refill_on": null, "shortfall": null, "doses": 15}, {"name": "Paracetamol 650mg", "schedule": "as needed (no reminders)", "food": "", "note": "max 3 a day, 6 hours apart", "unit": "tab", "start": null, "end": null, "ongoing": false, "as_needed": true, "total": null, "per_month": null, "stock": null, "runs_out": null, "refill_on": null, "shortfall": null, "doses": 0}], "days": [{"date": "2026-12-11", "slots": [{"time": "07:30", "items": [{"name": "Pantoprazole 40mg", "qty": "1", "amount": "1 tab", "food": "before food"}]}, {"time": "08:00", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Amlodipine 5mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Prednisolone 10mg", "qty": "2", "amount": "2 tabs", "food": "after food"}, {"name": "Azithromycin 500mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "14:00", "items": [{"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "21:30", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}]}, {"date": "2026-12-12", "slots": [{"time": "07:30", "items": [{"name": "Pantoprazole 40mg", "qty": "1", "amount": "1 tab", "food": "before food"}]}, {"time": "08:00", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Amlodipine 5mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Prednisolone 10mg", "qty": "2", "amount": "2 tabs", "food": "after food"}, {"name": "Azithromycin 500mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "14:00", "items": [{"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "21:30", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}]}, {"date": "2026-12-13", "slots": [{"time": "07:30", "items": [{"name": "Pantoprazole 40mg", "qty": "1", "amount": "1 tab", "food": "before food"}]}, {"time": "08:00", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Amlodipine 5mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Prednisolone 10mg", "qty": "2", "amount": "2 tabs", "food": "after food"}, {"name": "Azithromycin 500mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Vitamin D3 60000 IU", "qty": "1", "amount": "1 sachet", "food": "with milk"}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "14:00", "items": [{"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "21:30", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}]}, {"date": "2026-12-14", "slots": [{"time": "07:30", "items": [{"name": "Pantoprazole 40mg", "qty": "1", "amount": "1 tab", "food": "before food"}]}, {"time": "08:00", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Amlodipine 5mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Prednisolone 10mg", "qty": "2", "amount": "2 tabs", "food": "after food"}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "14:00", "items": [{"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "21:30", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}]}, {"date": "2026-12-15", "slots": [{"time": "07:30", "items": [{"name": "Pantoprazole 40mg", "qty": "1", "amount": "1 tab", "food": "before food"}]}, {"time": "08:00", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Amlodipine 5mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Prednisolone 10mg", "qty": "2", "amount": "2 tabs", "food": "after food"}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "14:00", "items": [{"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}, {"time": "21:30", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Cough syrup", "qty": "10", "amount": "10 ml", "food": ""}]}]}, {"date": "2026-12-16", "slots": [{"time": "07:30", "items": [{"name": "Pantoprazole 40mg", "qty": "1", "amount": "1 tab", "food": "before food"}]}, {"time": "08:00", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Amlodipine 5mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Prednisolone 10mg", "qty": "1", "amount": "1 tab", "food": "after food"}]}, {"time": "21:30", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}]}]}, {"date": "2026-12-17", "slots": [{"time": "07:30", "items": [{"name": "Pantoprazole 40mg", "qty": "1", "amount": "1 tab", "food": "before food"}]}, {"time": "08:00", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}, {"name": "Amlodipine 5mg", "qty": "1", "amount": "1 tab", "food": ""}, {"name": "Prednisolone 10mg", "qty": "1", "amount": "1 tab", "food": "after food"}]}, {"time": "21:30", "items": [{"name": "Metformin 500mg", "qty": "1", "amount": "1 tab", "food": "after food"}]}]}], "events": 13, "warnings": [], "ics": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//daily-builds//medcal 1.0//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Medicines — Amma\r\nX-WR-CALDESC:As needed (no reminders): Paracetamol 650mg (max 3 a day\\, 6 h\r\n ours apart)\r\nBEGIN:VEVENT\r\nUID:4d8533ee74b282c7ef1d@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261211T073000\r\nDTEND:20261211T074500\r\nRRULE:FREQ=DAILY;UNTIL=20261224T073000\r\nSUMMARY:💊 Amma: Pantoprazole 40mg\r\nDESCRIPTION:Pantoprazole 40mg: 1 tab\\, before food\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Pantoprazole 40mg\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Pantoprazole 40mg\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:fc7f7ebacbf0ca605319@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261211T080000\r\nDTEND:20261211T081500\r\nRRULE:FREQ=DAILY;UNTIL=20261213T080000\r\nSUMMARY:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg ×2\r\n \\, Azithromycin 500mg\\, Cough syrup 10 ml\r\nDESCRIPTION:Metformin 500mg: 1 tab\\, after food\\nAmlodipine 5mg: 1 tab\\nPre\r\n dnisolone 10mg: 2 tabs\\, after food\\nAzithromycin 500mg: 1 tab (finish the\r\n  full course)\\nCough syrup: 10 ml\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg\r\n  ×2\\, Azithromycin 500mg\\, Cough syrup 10 ml\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg\r\n  ×2\\, Azithromycin 500mg\\, Cough syrup 10 ml\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:40feb11c7f642b5d4f01@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261211T140000\r\nDTEND:20261211T141500\r\nRRULE:FREQ=DAILY;UNTIL=20261215T140000\r\nSUMMARY:💊 Amma: Cough syrup 10 ml\r\nDESCRIPTION:Cough syrup: 10 ml\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Cough syrup 10 ml\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Cough syrup 10 ml\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a6b3715c2c44dc9b6cb5@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261211T213000\r\nDTEND:20261211T214500\r\nRRULE:FREQ=DAILY;UNTIL=20261215T213000\r\nSUMMARY:💊 Amma: Metformin 500mg\\, Cough syrup 10 ml\r\nDESCRIPTION:Metformin 500mg: 1 tab\\, after food\\nCough syrup: 10 ml\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Cough syrup 10 ml\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Cough syrup 10 ml\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:d4294aee9e4aa70743f8@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261213T080000\r\nDTEND:20261213T081500\r\nRRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20270131T080000\r\nSUMMARY:💊 Amma: Vitamin D3 60000 IU 1 sachet\r\nDESCRIPTION:Vitamin D3 60000 IU: 1 sachet\\, with milk\\nSchedule: once weekl\r\n y on Sun\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Vitamin D3 60000 IU 1 sachet\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Vitamin D3 60000 IU 1 sachet\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:21d35d73da171c554247@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261214T080000\r\nDTEND:20261214T081500\r\nRRULE:FREQ=DAILY;UNTIL=20261215T080000\r\nSUMMARY:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg ×2\r\n \\, Cough syrup 10 ml\r\nDESCRIPTION:Metformin 500mg: 1 tab\\, after food\\nAmlodipine 5mg: 1 tab\\nPre\r\n dnisolone 10mg: 2 tabs\\, after food\\nCough syrup: 10 ml\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg\r\n  ×2\\, Cough syrup 10 ml\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg\r\n  ×2\\, Cough syrup 10 ml\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:5d4f992b30ec3c39bb61@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261216T080000\r\nDTEND:20261216T081500\r\nRRULE:FREQ=DAILY;UNTIL=20261220T080000\r\nSUMMARY:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg\r\nDESCRIPTION:Metformin 500mg: 1 tab\\, after food\\nAmlodipine 5mg: 1 tab\\nPre\r\n dnisolone 10mg: 1 tab\\, after food\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:11f695f334272e550a58@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261216T213000\r\nDTEND:20261216T214500\r\nRRULE:FREQ=DAILY;UNTIL=20270109T213000\r\nSUMMARY:💊 Amma: Metformin 500mg\r\nDESCRIPTION:Metformin 500mg: 1 tab\\, after food\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:46ab68c24bc3fec86723@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART;VALUE=DATE:20261218\r\nDTEND;VALUE=DATE:20261219\r\nSUMMARY:🛒 Refill Metformin 500mg for Amma\r\nDESCRIPTION:The 20 tabs in stock run out at the 08:00 dose on Mon 21 Dec 20\r\n 26. Buy at least 40 tabs more to finish the course.\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:🛒 Refill Metformin 500mg for Amma\r\nTRIGGER:PT9H\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:8d3a399c9f1efed4ee08@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261221T080000\r\nDTEND:20261221T081500\r\nRRULE:FREQ=DAILY;UNTIL=20261224T080000\r\nSUMMARY:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg ×\r\n ½\r\nDESCRIPTION:Metformin 500mg: 1 tab\\, after food\\nAmlodipine 5mg: 1 tab\\nPre\r\n dnisolone 10mg: ½ tab\\, after food\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg\r\n  ×½\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\\, Prednisolone 10mg\r\n  ×½\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:279d3c32b41d9ac113eb@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20261225T080000\r\nDTEND:20261225T081500\r\nRRULE:FREQ=DAILY;UNTIL=20270109T080000\r\nSUMMARY:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\r\nDESCRIPTION:Metformin 500mg: 1 tab\\, after food\\nAmlodipine 5mg: 1 tab\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Metformin 500mg\\, Amlodipine 5mg\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:804131221070a4048522@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART;VALUE=DATE:20270101\r\nDTEND;VALUE=DATE:20270102\r\nSUMMARY:🛒 Refill Amlodipine 5mg for Amma\r\nDESCRIPTION:The 24 tabs in stock run out at the 08:00 dose on Mon 04 Jan 20\r\n 27. It uses about 30 tab per 30 days.\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:🛒 Refill Amlodipine 5mg for Amma\r\nTRIGGER:PT9H\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:6e783b5ebf4054f934db@medcal\r\nDTSTAMP:20261210T145811Z\r\nDTSTART:20270110T080000\r\nDTEND:20270110T081500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:💊 Amma: Amlodipine 5mg\r\nDESCRIPTION:Amlodipine 5mg: 1 tab\r\nCATEGORIES:Medicine\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Amlodipine 5mg\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:💊 Amma: Amlodipine 5mg\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"};
+const MODULES = ["__init__.py", "fmt.py", "parse.py", "schedule.py", "ics.py", "report.py", "web.py"];
+const $ = id => document.getElementById(id);
+const rxEl = $("rx"), sample = rxEl.value;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtDay = (iso, opts) => new Date(iso + "T12:00:00").toLocaleDateString("en-IN", opts);
+let runFn = null, last = SAMPLE_RESULT, timer = null;
+
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function render(r) {
+  last = r;
+  $("evcount").textContent = r.events + (r.events === 1 ? " calendar reminder" : " calendar reminders");
+  $("calsub").textContent = (r.patient ? "for " + r.patient + ", " : "") + "starting " + fmtDay(r.start, {weekday: "short", day: "numeric", month: "short", year: "numeric"});
+  $("week-title").textContent = "First 7 days" + (r.patient ? " · " + r.patient : "");
+  $("week").innerHTML = r.days.map(d => {
+    const head = `<h3>${esc(fmtDay(d.date, {weekday: "short"}))} <span>${esc(fmtDay(d.date, {day: "numeric", month: "short"}))}</span></h3>`;
+    const body = d.slots.length ? d.slots.map(s => `<div class="slot"><div class="time">${esc(s.time)}</div><ul>${
+      s.items.map(i => `<li>${esc(i.name)} · ${esc(i.amount)}${i.food ? `<i>${esc(i.food)}</i>` : ""}</li>`).join("")}</ul></div>`).join("")
+      : `<div class="none">Nothing to take</div>`;
+    return `<article class="day">${head}${body}</article>`;
+  }).join("");
+  $("meds").innerHTML = r.medicines.map(m => {
+    const sched = esc(m.schedule) + (m.food ? ", " + esc(m.food) : "");
+    if (m.as_needed) return `<li><div><div class="nm">${esc(m.name)}</div><div class="sc">${sched}</div></div><div class="when">no reminders</div>${m.note ? `<div class="sos">${esc(m.note)}</div>` : ""}</li>`;
+    const when = m.ongoing
+      ? `from <b>${esc(fmtDay(m.start, {day: "numeric", month: "short"}))}</b>, ongoing<br>about ${esc(m.per_month)} / 30 days`
+      : m.start ? `<b>${esc(fmtDay(m.start, {day: "numeric", month: "short"}))} → ${esc(fmtDay(m.end, {day: "numeric", month: "short"}))}</b><br>${m.doses} doses · ${esc(m.total)}` : "no dose days";
+    let refill = "";
+    if (m.runs_out) {
+      const [day, hm] = m.runs_out.split(" ");
+      refill = `<div class="refill">Buy more by ${esc(fmtDay(m.refill_on, {weekday: "short", day: "numeric", month: "short"}))}: the ${esc(m.stock)} in hand run out at the ${esc(hm)} dose on ${esc(fmtDay(day, {day: "numeric", month: "short"}))}${m.shortfall ? `; ${esc(m.shortfall)} more needed to finish` : ""}.</div>`;
+    } else if (m.stock) {
+      refill = `<div class="sos">Stock of ${esc(m.stock)} is enough${m.ongoing ? " for the planning horizon" : " for the whole course"}.</div>`;
+    }
+    return `<li><div><div class="nm">${esc(m.name)}</div><div class="sc">${sched}</div></div><div class="when">${when}</div>${m.note ? `<div class="sos">${esc(m.note)}</div>` : ""}${refill}</li>`;
+  }).join("");
+  $("warns").textContent = r.warnings.join(" ");
+}
+
+function compute() {
+  if (!runFn) return;
+  const out = JSON.parse(runFn(rxEl.value, todayISO(), $("mode").value, 7));
+  const err = $("err");
+  if (out.error) {
+    err.textContent = out.error.charAt(0).toUpperCase() + out.error.slice(1);
+    err.hidden = false;
+    $("out").classList.add("stale");
+    return;
+  }
+  err.hidden = true;
+  $("out").classList.remove("stale");
+  render(out);
+}
+const schedule = () => { clearTimeout(timer); timer = setTimeout(compute, 300); };
+
+rxEl.addEventListener("input", schedule);
+$("mode").addEventListener("change", compute);
+$("reset").addEventListener("click", () => { rxEl.value = sample; compute(); });
+$("blank").addEventListener("click", () => { rxEl.value = "patient: \nstart: today\n\n"; compute(); rxEl.focus(); });
+$("file").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { rxEl.value = String(rd.result).replace(/^﻿/, ""); compute(); };
+  rd.readAsText(f);
+});
+$("dl").addEventListener("click", () => {
+  const blob = new Blob([last.ics], {type: "text/calendar;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "medicines" + (last.patient ? "-" + last.patient.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "") + ".ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("print").addEventListener("click", () => window.print());
+
+render(SAMPLE_RESULT);
+
+(async () => {
+  const st = $("status");
+  try {
+    if (typeof loadPyodide !== "function") throw new Error("Pyodide script did not load");
+    st.textContent = "Loading the Python engine (about 10 MB, first visit only)…";
+    const py = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/" });
+    py.FS.mkdirTree("/home/pyodide/medcal");
+    for (const m of MODULES) {
+      const res = await fetch("medcal/" + m);
+      if (!res.ok) throw new Error("could not fetch medcal/" + m);
+      py.FS.writeFile("/home/pyodide/medcal/" + m, await res.text());
+    }
+    py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+    runFn = py.pyimport("medcal.web").run;
+    st.innerHTML = "<b>Live.</b> Edit the prescription and everything updates.";
+    compute();
+  } catch (e) {
+    st.textContent = "Showing the sample only: the Python engine could not load (" + e.message + "). The sample .ics still downloads.";
+    rxEl.readOnly = true;
+  }
+})();
+}
+</script>
+</body>
+</html>
