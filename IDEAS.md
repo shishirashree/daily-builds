@@ -10,7 +10,7 @@ The backlog of upcoming projects. The daily run builds the top unchecked item, t
 - [x] **Resume vs job description gap checker** (static web app) — job seekers miss keywords that ATS filters look for; paste both texts and see missing skills, ranked by importance. → [004-resume-gap-checker](004-resume-gap-checker/)
 - [x] **Downloads folder organizer** (Go CLI) — Downloads becomes chaos; sort files by type/date, detect exact duplicates by hash, with a dry-run preview and undo log. → [005-downloads-organizer](005-downloads-organizer/)
 - [x] **Medicine reminder calendar generator** (Python) — tracking doses for elderly family members is error-prone; turn a simple prescription description into an .ics calendar with reminders. → [006-medicine-calendar](006-medicine-calendar/)
-- [ ] **Broken link checker for Markdown docs** (Node CLI) — docs rot silently; scan a folder of .md files for dead external links, missing local files and bad anchors, with CI-friendly exit codes.
+- [x] **Broken link checker for Markdown docs** (Node CLI) — docs rot silently; scan a folder of .md files for dead external links, missing local files and bad anchors, with CI-friendly exit codes. → [007-md-link-checker](007-md-link-checker/)
 - [ ] **Offline expense tracker PWA** (vanilla JS PWA) — most expense apps need accounts and internet; a private installable app that stores data on-device and exports CSV.
 - [ ] **Study planner with spaced repetition** (Python) — students cram; generate a revision schedule from syllabus topics and exam date using spaced-repetition intervals.
 - [ ] **Water/electricity meter reading tracker** (static web app) — households only notice spikes when the bill arrives; log readings, see daily usage trends and get leak/spike alerts.

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Markdown link checker</title>
+<meta name="claude:search" content="A broken-link checker for a folder of Markdown docs. Open a docs folder or edit the sample files and see missing files, wrong-case paths, broken heading anchors and undefined references, each with a suggested fix. A strip per file marks where every link sits and whether it works, like a lint report or CI link check.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, for someone about to publish or merge docs
+   IDEA a proofreader's galley: every file a column strip with red marks in the margin where a link breaks
+   PICTURE one strip per file, link ticks placed at their true line, vermilion for broken, amber for warnings, grey for fine
+   COLOUR white / near-black, vermilion #ff4a1c for broken, amber for warnings, black ink
+   TYPE Sofia Sans Condensed 800 + Instrument Sans
+   LAYOUT laptop: title + tallies across the top, strips full width, problems list left and file editor right; phone: title, tallies, strips, problems, editor */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3efec);--grey:light-dark(#5f5b58,#a8a19c);--rule:light-dark(#e6e2df,#2c2522);--panel:light-dark(#f6f4f2,#1b1513);--red:light-dark(#e63a0e,#ff5a2e);--amber:light-dark(#b87400,#ffb340);--ok:light-dark(#c9c4c0,#4a423e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font:800 clamp(34px,4.6vw,52px)/1.05 "Sofia Sans Condensed",sans-serif;letter-spacing:-.02em;margin:0}
+h2{font:800 24px/1.2 "Sofia Sans Condensed",sans-serif;margin:0 0 8px}
+header{display:grid;gap:18px 48px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){header{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:end}}
+.lede{margin:8px 0 0;max-width:58ch;color:var(--grey)}
+.lede a{color:var(--ink)}
+.tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 16px}
+.tally b{display:block;font:800 clamp(40px,6vw,68px)/.95 "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tally span{font-size:14px;color:var(--grey)}
+.tally .bad b{color:var(--red)}.tally .warn b{color:var(--amber)}
+.controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:18px}
+button,.btn{font:600 15px/1 "Instrument Sans",sans-serif;padding:11px 16px;min-height:44px;border-radius:6px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+button:hover,.btn:hover{background:var(--panel)}
+button.primary{background:var(--ink);color:var(--bg)}
+button:focus-visible,.btn:focus-within,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+label.chk{display:flex;gap:8px;align-items:center;font-size:15px}
+label.chk input{width:18px;height:18px;accent-color:var(--red)}
+.status{font-size:14px;color:var(--grey)}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--red);background:var(--panel);font-size:15px}
+.strips{display:grid;gap:6px;border-top:3px solid var(--ink);padding-top:14px}
+.strip{display:grid;grid-template-columns:minmax(8em,15em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;cursor:pointer;padding:4px 0;border-radius:4px}
+.strip:hover .name{text-decoration:underline}
+.strip.sel .name{font-weight:700}
+.name{font-size:14px;overflow-wrap:anywhere}
+.track{position:relative;height:26px;background:var(--panel);border-radius:3px}
+.tick{position:absolute;top:3px;bottom:3px;width:3px;margin-left:-1.5px;background:var(--ok);border-radius:1px}
+.tick.warning{background:var(--amber);width:5px;margin-left:-2.5px}
+.tick.error{background:var(--red);width:6px;margin-left:-3px;top:0;bottom:0}
+.count{font-size:14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.count .r{color:var(--red);font-weight:700}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--grey);margin-top:10px}
+.key i{display:inline-block;width:10px;height:14px;margin-right:6px;vertical-align:-2px;border-radius:2px}
+.work{display:grid;gap:28px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.work{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.item{display:grid;grid-template-columns:5px minmax(0,1fr);gap:0 12px;padding:10px 0;border-bottom:1px solid var(--rule);cursor:pointer}
+.item::before{content:"";background:var(--c);border-radius:2px}
+.item.error{--c:var(--red)}.item.warning{--c:var(--amber)}
+.item:hover{background:var(--panel)}
+.item .where{font-size:14px;color:var(--grey)}
+.item code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;font-weight:600}
+.item .m{font-size:15px}
+.item .fix{font-size:14px}
+.item .fix b{color:var(--red)}
+.fileh{font-weight:700;font-size:15px;margin:16px 0 4px}
+.fileh:first-child{margin-top:0}
+.clean{padding:16px;background:var(--panel);border-radius:6px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.tabs button{flex:none;min-height:36px;padding:7px 10px;font-size:14px;white-space:nowrap;border-width:1px}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.tabs button .d{display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--red);margin-left:6px}
+textarea{width:100%;min-height:440px;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;padding:12px;border:1.5px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink);resize:vertical;tab-size:2}
+.editor{position:sticky;top:12px}
+.hint{font-size:14px;color:var(--grey);margin:6px 0 0}
+footer{color:var(--grey);font-size:14px}
+footer a{color:var(--ink)}
+@media(max-width:600px){.strip{grid-template-columns:minmax(0,1fr) 4.5em;gap:2px 10px}.track{grid-column:1/-1;grid-row:2}.tally{grid-template-columns:repeat(2,minmax(0,1fr))}textarea{min-height:320px}.editor{position:static}}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <div>
+      <h1>Markdown link checker</h1>
+      <p class="lede">Finds the links in your docs that lead nowhere: missing files, paths with the wrong case, <code>#anchors</code> that match no heading, undefined references. Everything runs in this page; your files never leave the browser. Same code as the <a href="https://github.com/shishirashree/daily-builds/tree/main/007-md-link-checker">mdlinkcheck CLI</a>.</p>
+    </div>
+    <div class="tally" id="tally" aria-live="polite">
+      <div class="bad"><b id="t-err">–</b><span>broken</span></div>
+      <div class="warn"><b id="t-warn">–</b><span>warnings</span></div>
+      <div><b id="t-links">–</b><span>links</span></div>
+      <div><b id="t-files">–</b><span>files</span></div>
+    </div>
+  </header>
+  <div class="controls">
+    <label class="btn">Open a docs folder<input type="file" id="folder" webkitdirectory multiple></label>
+    <label class="btn">Add files<input type="file" id="files" multiple accept=".md,.markdown,.mdx,.html,.htm,text/markdown,text/plain"></label>
+    <button type="button" id="sample">Reload sample docs</button>
+    <label class="chk"><input type="checkbox" id="probe"> Also probe external URLs</label>
+    <span class="status" id="status">Loading the sample docs…</span>
+  </div>
+  <div class="msg" id="msg" hidden></div>
+</div>
+
+<div class="band">
+  <div class="strips" id="strips"></div>
+  <div class="key"><span><i style="background:var(--red)"></i>broken link</span><span><i style="background:var(--amber)"></i>warning</span><span><i style="background:var(--ok)"></i>works</span><span>Each strip is one file, top to bottom; click a mark to jump to it.</span></div>
+</div>
+
+<div class="band work">
+  <section>
+    <h2>What to fix</h2>
+    <div id="list"></div>
+  </section>
+  <section class="editor">
+    <h2>Files</h2>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <textarea id="text" spellcheck="false" aria-label="File contents"></textarea>
+    <p class="hint">Edit and the check re-runs as you type. Sample docs are a made-up project with planted mistakes.</p>
+  </section>
+</div>
+
+<footer class="band">
+  The CLI checks external URLs properly (status codes, retries, rate limits) and gives CI-friendly exit codes. A browser can only tell whether a server answered, so the probe here is a rough reachability test. Run <code>npx</code>-free: <code>node cli.js docs/</code>. <a href="https://github.com/shishirashree/daily-builds/tree/main/007-md-link-checker">Source and README</a>.
+</footer>
+
+<script type="module">
+import { checkDocs } from './src/check.js';
+import { createMemoryFs } from './src/fs-memory.js';
+import { isMarkdown, isHtml } from './src/util.js';
+
+const SAMPLE_TEXT = ['README.md', 'CHANGELOG.md', 'FAQ.md', 'LICENSE.txt', 'guide/install.md', 'guide/upgrading.md', 'guide/configuration.md', 'guide/style.md'];
+const SAMPLE_BINARY = ['images/badge.svg', 'images/dashboard.png'];
+const SKIP_DIRS = /(^|\/)(node_modules|\.git|\.venv|venv|__pycache__)(\/|$)/;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let docs = new Map();      // path -> text, or null for files we only need to know exist
+let current = null;
+let lastResults = [];
+let runId = 0;
+
+function showError(text) { const m = $('msg'); m.textContent = text; m.hidden = !text; }
+
+const mdFiles = () => [...docs.keys()].filter(isMarkdown).sort();
+
+async function probeFetch(url, { signal }) {
+  try {
+    return await fetch(url, { mode: 'no-cors', method: 'HEAD', signal, cache: 'no-store' });
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    throw Object.assign(new Error('unreachable'), { code: 'BROWSER_UNREACHABLE' });
+  }
+}
+
+async function run() {
+  const id = ++runId;
+  const files = mdFiles();
+  if (!files.length) { render([], null); showError('No Markdown files (.md, .markdown, .mdx) found in what you opened.'); return; }
+  const probe = $('probe').checked;
+  $('status').textContent = probe ? 'Checking, including external URLs…' : 'Checking…';
+  try {
+    const { results, summary } = await checkDocs(createMemoryFs(docs), files, {
+      external: probe, fetchImpl: probeFetch, timeoutMs: 8000, retries: 0, concurrency: 6,
+      onProgress: (d, t) => { if (id === runId) $('status').textContent = `Probing external URLs ${d}/${t}…`; },
+    });
+    if (id !== runId) return;
+    render(results, summary);
+    $('status').textContent = probe ? 'External URLs probed from this browser.' : 'External URLs not checked (tick the box to probe them).';
+  } catch (err) {
+    showError(`The check failed: ${err.message}`);
+  }
+}
+
+function render(results, summary) {
+  lastResults = results;
+  $('t-err').textContent = summary ? summary.errors : 0;
+  $('t-warn').textContent = summary ? summary.warnings : 0;
+  $('t-links').textContent = summary ? summary.links : 0;
+  $('t-files').textContent = summary ? summary.files : 0;
+
+  const files = mdFiles();
+  $('strips').innerHTML = files.map((f) => {
+    const lines = Math.max(1, (docs.get(f) ?? '').split('\n').length);
+    const rs = results.filter((r) => r.file === f && r.line > 0);
+    const order = { ok: 0, skipped: 0, warning: 1, error: 2 };
+    const ticks = rs.sort((a, b) => order[a.severity] - order[b.severity]).map((r) =>
+      `<span class="tick ${r.severity}" style="left:${(((r.line - 0.5) / lines) * 100).toFixed(2)}%" data-file="${esc(f)}" data-line="${r.line}" title="line ${r.line}: ${esc(r.url)}"></span>`).join('');
+    const bad = rs.filter((r) => r.severity === 'error').length;
+    const warn = rs.filter((r) => r.severity === 'warning').length;
+    const count = bad ? `<span class="r">${bad} broken</span>` : warn ? `${warn} warn` : `${rs.length} ok`;
+    return `<div class="strip${f === current ? ' sel' : ''}" data-file="${esc(f)}"><span class="name">${esc(f)}</span><div class="track">${ticks}</div><span class="count">${count}</span></div>`;
+  }).join('');
+
+  const problems = results.filter((r) => r.severity === 'error' || r.severity === 'warning');
+  if (!problems.length) {
+    $('list').innerHTML = files.length ? '<p class="clean">No broken links. Every file, path and anchor resolves.</p>' : '';
+  } else {
+    let html = '';
+    let last = null;
+    for (const r of problems) {
+      if (r.file !== last) { if (last !== null) html += '</ul>'; html += `<p class="fileh">${esc(r.file)}</p><ul class="list">`; last = r.file; }
+      html += `<li class="item ${r.severity}" data-file="${esc(r.file)}" data-line="${r.line}" tabindex="0"><div>
+        <div class="where">line ${r.line} · ${r.severity === 'error' ? 'broken' : 'warning'}</div>
+        <code>${esc(r.url || '(empty)')}</code>
+        <div class="m">${esc(r.message)}</div>
+        ${r.suggestion ? `<div class="fix">Did you mean <b>${esc(r.suggestion)}</b>?</div>` : ''}</div></li>`;
+    }
+    $('list').innerHTML = html + '</ul>';
+  }
+  renderTabs();
+}
+
+function renderTabs() {
+  const broken = new Set(lastResults.filter((r) => r.severity === 'error').map((r) => r.file));
+  $('tabs').innerHTML = mdFiles().map((f) =>
+    `<button type="button" role="tab" class="${f === current ? 'on' : ''}" aria-selected="${f === current}" data-file="${esc(f)}">${esc(f)}${broken.has(f) ? '<span class="d" aria-label="has broken links"></span>' : ''}</button>`).join('');
+}
+
+function openFile(file, line) {
+  if (!docs.has(file)) return;
+  if (file !== current) {
+    current = file;
+    $('text').value = docs.get(file) ?? '';
+    renderTabs();
+    document.querySelectorAll('.strip').forEach((s) => s.classList.toggle('sel', s.dataset.file === file));
+  }
+  if (line) {
+    const ta = $('text');
+    const lines = ta.value.split('\n');
+    const start = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(start, start + (lines[line - 1] ?? '').length);
+    const lh = parseFloat(getComputedStyle(ta).lineHeight) || 22;
+    ta.scrollTop = Math.max(0, (line - 4) * lh);
+    if (window.innerWidth < 900) ta.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+
+function loadDocs(map, label) {
+  docs = map;
+  const files = mdFiles();
+  current = files.includes('README.md') ? 'README.md' : files[0] ?? null;
+  $('text').value = current ? docs.get(current) ?? '' : '';
+  $('text').disabled = !current;
+  showError('');
+  run();
+  if (label) $('status').textContent = label;
+}
+
+async function loadSample() {
+  const map = new Map();
+  try {
+    const texts = await Promise.all(SAMPLE_TEXT.map(async (p) => {
+      const res = await fetch(`samples/docs/${p}`);
+      if (!res.ok) throw new Error(`${p}: HTTP ${res.status}`);
+      return [p, await res.text()];
+    }));
+    for (const [p, t] of texts) map.set(p, t);
+    for (const p of SAMPLE_BINARY) map.set(p, null);
+    loadDocs(map);
+  } catch (err) {
+    showError(`Could not load the sample docs (${err.message}). Open your own folder instead.`);
+    $('status').textContent = '';
+  }
+}
+
+async function readPicked(fileList, stripTop) {
+  const all = [...fileList];
+  if (!all.length) return;
+  const map = new Map();
+  let skipped = 0;
+  for (const f of all) {
+    let path = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+    if (stripTop && path.includes('/')) path = path.slice(path.indexOf('/') + 1);
+    if (SKIP_DIRS.test(path)) { skipped++; continue; }
+    if (isMarkdown(path) || isHtml(path)) {
+      if (f.size > 5e6) { map.set(path, null); continue; }
+      try { map.set(path, await f.text()); } catch { map.set(path, null); }
+    } else map.set(path, null);
+  }
+  const mdCount = [...map.keys()].filter(isMarkdown).length;
+  if (!mdCount) { showError(`None of the ${all.length} file${all.length === 1 ? '' : 's'} you picked is Markdown (.md, .markdown, .mdx). Nothing to check.`); return; }
+  loadDocs(map);
+  $('status').textContent = `Opened ${mdCount} Markdown file${mdCount === 1 ? '' : 's'}${skipped ? `, skipped ${skipped} in node_modules/.git` : ''}.`;
+}
+
+$('folder').addEventListener('change', (e) => { readPicked(e.target.files, true); e.target.value = ''; });
+$('files').addEventListener('change', (e) => { readPicked(e.target.files, false); e.target.value = ''; });
+$('sample').addEventListener('click', loadSample);
+$('probe').addEventListener('change', run);
+
+let timer;
+$('text').addEventListener('input', () => {
+  if (!current) return;
+  docs.set(current, $('text').value);
+  clearTimeout(timer);
+  timer = setTimeout(run, 250);
+});
+
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-file]'); if (b) openFile(b.dataset.file); });
+$('strips').addEventListener('click', (e) => {
+  const t = e.target.closest('.tick');
+  if (t) { openFile(t.dataset.file, Number(t.dataset.line)); return; }
+  const s = e.target.closest('.strip');
+  if (s) openFile(s.dataset.file);
+});
+const jump = (e) => { const it = e.target.closest('.item'); if (it) openFile(it.dataset.file, Number(it.dataset.line)); };
+$('list').addEventListener('click', jump);
+$('list').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jump(e); } });
+
+loadSample();
+</script>
+</body>
+</html>

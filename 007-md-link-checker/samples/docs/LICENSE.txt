@@ -1,0 +1,1 @@
+MIT License (sample file for the link-checker demo)
