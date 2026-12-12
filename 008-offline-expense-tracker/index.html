@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Offline expense tracker</title>
+<meta name="claude:search" content="A private expense tracker that works offline and keeps every entry on your device. Type entries like '250 chai upi' to log spending, see a month pace chart against your budget, category budgets with overshoot warnings, and export CSV or a backup. An installable PWA, like a pocket ledger or budgeting app without an account.">
+<meta name="theme-color" content="#4fb3e8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday money tool, private and quick
+   IDEA a pocket passbook: one ruled page per month, a running balance line against the budget
+   PICTURE the month's cumulative spend as a solid climbing mass against the budget line and ideal pace, with today's projection dashed to month end
+   COLOUR white, ink #10223a, sky #4fb3e8 band, orange #ff7a1a for overshoot, green for income
+   TYPE Outfit 600 + Inter
+   LAYOUT laptop: sky band with title, month and figures; then chart + categories left, quick add + day list right; phone: band, quick add, chart, categories, list, data */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#eaf2fa);--sky:light-dark(#4fb3e8,#1d5b85);--skyink:light-dark(#0b2a45,#eaf6ff);--mass:light-dark(#4fb3e8,#3d9fd6);--orange:light-dark(#d9600a,#ff8a3d);--green:light-dark(#1f8a4c,#4fd08a);--grey:light-dark(#5a6878,#9fb0c2);--rule:light-dark(#e2e8ef,#22344a);--panel:light-dark(#f3f7fb,#112238)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,32px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.top{background:var(--sky);color:var(--skyink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(18px,3vw,32px))}
+.top .in{display:grid;gap:16px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.top .in{grid-template-columns:minmax(0,4fr) minmax(0,7fr);align-items:end}}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+h2{font:600 22px/1.2 Outfit,system-ui,sans-serif;margin:0 0 10px}
+.sub{margin:6px 0 0;font-size:15px}
+.monthnav{display:flex;align-items:center;gap:8px;margin-top:12px}
+.monthnav b{font:600 20px Outfit,sans-serif;min-width:9em;text-align:center}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px 20px}
+.figs div span{display:block;font-size:14px}
+.figs div b{font:700 clamp(24px,3.2vw,36px)/1.1 Outfit,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.figs .warn b{color:#7a1d00}
+:root[data-theme=dark] .figs .warn b{color:#ffd1b0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .figs .warn b{color:#ffd1b0}}
+button,.btn{font:600 15px/1 Inter,sans-serif;padding:10px 14px;min-height:44px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:hover,.btn:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.small{min-height:36px;padding:6px 10px;font-size:14px}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.banner{background:var(--panel);border-bottom:1px solid var(--rule)}
+.banner .in{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:15px}
+.work{display:grid;gap:28px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.work{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+.add{order:-1}
+@media(min-width:900px){.add{order:0;grid-column:2;grid-row:1 / span 2}}
+.fig{position:relative;height:clamp(240px,32vw,340px)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--grey);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.finding{font-size:15px;color:var(--grey);margin:-4px 0 8px}
+form.quick{display:flex;gap:8px}
+input,select{font:16px Inter,sans-serif;padding:10px 12px;min-height:44px;border:1.5px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+form.quick input{flex:1}
+.preview{min-height:3.2em;font-size:15px;margin:8px 0 0;color:var(--grey)}
+.preview b{color:var(--ink)}
+.preview.err{color:var(--orange)}
+details.more{margin-top:6px}
+details.more summary{cursor:pointer;font-size:15px;font-weight:600;padding:6px 0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid2 label{font-size:14px;color:var(--grey);display:grid;gap:4px}
+.grid2 .full{grid-column:1 / -1}
+.rowbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.cats{list-style:none;margin:0;padding:0}
+.cats li{display:grid;grid-template-columns:minmax(7em,11em) minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule)}
+.cats .nm{font-size:15px;font-weight:500}
+.track{position:relative;height:14px;background:var(--panel);border-radius:3px}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.track .lim{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.cats .v{font-size:14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cats .note{grid-column:2 / -1;font-size:13px;color:var(--grey);margin-top:-2px}
+.cats .over .note,.cats .at-risk .note{color:var(--orange);font-weight:600}
+.alerts{list-style:none;margin:0 0 12px;padding:0}
+.alerts li{border-left:4px solid var(--orange);padding:6px 10px;margin-bottom:6px;background:var(--panel);font-size:15px}
+.days{list-style:none;margin:12px 0 0;padding:0;max-height:min(60vh,720px);overflow:auto;border-top:2px solid var(--ink)}
+.dayh{display:flex;justify-content:space-between;font-weight:600;font-size:14px;padding:10px 0 4px;color:var(--grey)}
+.ent{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule)}
+.ent .dot{width:10px;height:10px;border-radius:5px}
+.ent .t{font-size:15px;overflow-wrap:anywhere;cursor:pointer}
+.ent .t small{display:block;color:var(--grey);font-size:13px}
+.ent .a{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.ent .a.inc{color:var(--green)}
+.ent button{min-height:36px;min-width:36px;padding:4px 8px;border-color:var(--rule);font-size:13px}
+.empty{padding:16px;background:var(--panel);border-radius:8px;font-size:15px;margin-top:12px}
+.data{background:var(--panel);border-top:1px solid var(--rule)}
+.data .in{display:grid;gap:28px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.data .in{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.budgets{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:10px}
+.budgets label{display:grid;gap:4px;font-size:14px;color:var(--grey)}
+.msg{font-size:15px;margin:10px 0 0;min-height:1.5em}
+.msg.err{color:var(--orange);font-weight:600}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;font-size:15px;max-width:calc(100vw - 32px);z-index:5}
+.toast button{border-color:var(--bg);min-height:34px;padding:4px 10px}
+footer{font-size:14px;color:var(--grey)}
+footer a{color:var(--ink)}
+@media(max-width:600px){.cats li{grid-template-columns:minmax(0,1fr) auto}.cats .track{grid-column:1 / -1;grid-row:2}.cats .note{grid-column:1 / -1}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="in">
+    <div>
+      <h1>Offline expense tracker</h1>
+      <p class="sub">No account, no internet needed. Everything stays on this device.</p>
+      <div class="monthnav">
+        <button class="small" id="prev" aria-label="Previous month">◀</button>
+        <b id="monthLabel">—</b>
+        <button class="small" id="next" aria-label="Next month">▶</button>
+      </div>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+</header>
+<div class="band banner" id="banner" hidden><div class="in"><span id="bannerText"></span><button class="small" id="startFresh">Start my own tracker</button></div></div>
+<main class="band"><div class="in work">
+  <section class="add" aria-labelledby="addh">
+    <h2 id="addh">Add an entry</h2>
+    <form class="quick" id="quickForm" autocomplete="off">
+      <input id="quick" placeholder="e.g. 250 chai upi, or +45k salary" aria-label="Quick entry" enterkeyhint="done">
+      <button class="primary" type="submit" id="addBtn">Add</button>
+    </form>
+    <p class="preview" id="preview" aria-live="polite"></p>
+    <details class="more" id="more">
+      <summary id="moreSum">Edit details</summary>
+      <div class="grid2">
+        <label>Amount<input id="fAmount" inputmode="decimal"></label>
+        <label>Date<input id="fDate" type="date"></label>
+        <label>Type<select id="fKind"><option value="expense">Expense</option><option value="income">Income</option></select></label>
+        <label>Category<select id="fCat"></select></label>
+        <label>Note<input id="fNote"></label>
+        <label>Paid by<select id="fMethod"><option value="">—</option><option>Cash</option><option>UPI</option><option>Card</option><option>Bank</option></select></label>
+      </div>
+      <div class="rowbtn"><button class="primary" id="saveDetail" type="button">Save entry</button><button id="cancelEdit" type="button" hidden>Cancel edit</button></div>
+    </details>
+    <h2 style="margin-top:22px">Entries</h2>
+    <ul class="days" id="days"></ul>
+  </section>
+  <section aria-labelledby="paceh">
+    <h2 id="paceh">Spending pace</h2>
+    <p class="finding" id="finding"></p>
+    <div class="fig" id="fig"></div>
+  </section>
+  <section aria-labelledby="cath">
+    <h2 id="cath">By category</h2>
+    <ul class="alerts" id="alerts"></ul>
+    <ul class="cats" id="cats"></ul>
+  </section>
+</div></main>
+<section class="band data" aria-labelledby="datah"><div class="in">
+  <div>
+    <h2 id="datah">Monthly budgets</h2>
+    <p class="finding">Leave blank for no limit. Rent and bills count as fixed: they aren't projected forward.</p>
+    <div class="budgets" id="budgets"></div>
+    <div class="rowbtn"><button class="primary" id="saveBudgets" type="button">Save budgets</button>
+      <label class="btn" style="border:none;padding:0">Currency <select id="currency" style="width:auto"><option>INR</option><option>USD</option><option>EUR</option><option>GBP</option><option>AED</option><option>SGD</option></select></label></div>
+    <p class="msg" id="budgetMsg"></p>
+  </div>
+  <div>
+    <h2>Your data</h2>
+    <p class="finding" id="storeInfo"></p>
+    <div class="rowbtn">
+      <button id="expMonth" type="button">Export month CSV</button>
+      <button id="expAll" type="button">Export all CSV</button>
+      <button id="backup" type="button">Download backup</button>
+      <label class="btn">Import CSV or backup<input type="file" id="importFile" accept=".csv,.json,text/csv,application/json"></label>
+      <button id="install" type="button" hidden>Install app</button>
+      <button id="wipe" type="button">Erase all data</button>
+    </div>
+    <p class="msg" id="dataMsg" aria-live="polite"></p>
+  </div>
+</div></section>
+<footer class="band"><div class="in">Day 008 of <a href="../">Daily Build</a> · <a href="https://github.com/shishirashree/daily-builds/tree/main/008-offline-expense-tracker">Source and tests</a> · Works offline after the first visit.</div></footer>
+<div class="toast" id="toast" hidden><span id="toastText"></span><button id="toastBtn" type="button">Undo</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
