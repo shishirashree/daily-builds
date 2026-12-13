@@ -1,0 +1,39 @@
+# SAMPLE syllabus (made up): a 3rd-semester B.Tech student's end-sem exams.
+# One topic per line: Subject | Topic | time to learn it | easy/medium/hard | learned <date>
+
+start: 2026-12-14
+hours: mon-fri 3, sat-sun 5       # study hours per day
+off: 2026-12-25                   # no study on these days
+time: mon-fri 17:30, sat-sun 10:00 # when the daily study block starts
+buffer: 2                         # last 2 days before an exam: no new topics, only reviews
+
+exam Data Structures: 2027-01-04
+exam Discrete Maths: 2027-01-07
+exam DBMS: 2027-01-11
+exam Digital Logic: 2027-01-13
+
+Data Structures | Arrays & linked lists      | 2h    | easy
+Data Structures | Stacks & queues            | 1.5h
+Data Structures | Trees & BST                | 3h    | hard
+Data Structures | Heaps & priority queues    | 2h
+Data Structures | Graphs: BFS, DFS           | 3h    | hard
+Data Structures | Hashing                    | 1.5h
+Data Structures | Sorting algorithms         | 2.5h
+
+Discrete Maths  | Propositional logic        | 2h    | learned 2026-12-08
+Discrete Maths  | Sets, relations, functions | 2h    | easy
+Discrete Maths  | Combinatorics              | 3h    | hard
+Discrete Maths  | Recurrence relations       | 2h    | hard
+Discrete Maths  | Graph theory               | 2.5h
+
+DBMS            | ER model                   | 1.5h  | easy
+DBMS            | Relational algebra         | 2h
+DBMS            | SQL queries                | 3h
+DBMS            | Normalisation (1NF-BCNF)   | 2.5h  | hard
+DBMS            | Transactions & concurrency | 2h    | hard
+DBMS            | Indexing & B+ trees        | 2h
+
+Digital Logic   | Number systems & codes     | 1h    | easy
+Digital Logic   | Boolean algebra & K-maps   | 2.5h
+Digital Logic   | Combinational circuits     | 2h
+Digital Logic   | Flip-flops & counters      | 3h    | hard
