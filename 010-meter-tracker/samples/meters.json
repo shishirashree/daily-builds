@@ -1,0 +1,70 @@
+[
+  {
+    "id": "elec",
+    "name": "Home electricity",
+    "kind": "electricity",
+    "unit": "kWh",
+    "digits": 5,
+    "tariff": {
+      "mode": "telescopic",
+      "fixed": 120,
+      "slabs": [
+        {
+          "upTo": 100,
+          "rate": 3.5
+        },
+        {
+          "upTo": 200,
+          "rate": 4.95
+        },
+        {
+          "upTo": 400,
+          "rate": 6.65
+        },
+        {
+          "upTo": null,
+          "rate": 7.6
+        }
+      ]
+    },
+    "cycle": {
+      "startDay": 5,
+      "months": 1,
+      "anchorMonth": 1
+    }
+  },
+  {
+    "id": "water",
+    "name": "Water (municipal)",
+    "kind": "water",
+    "unit": "kL",
+    "digits": 5,
+    "tariff": {
+      "mode": "telescopic",
+      "fixed": 50,
+      "slabs": [
+        {
+          "upTo": 8,
+          "rate": 7
+        },
+        {
+          "upTo": 25,
+          "rate": 11
+        },
+        {
+          "upTo": 50,
+          "rate": 26
+        },
+        {
+          "upTo": null,
+          "rate": 45
+        }
+      ]
+    },
+    "cycle": {
+      "startDay": 1,
+      "months": 1,
+      "anchorMonth": 1
+    }
+  }
+]

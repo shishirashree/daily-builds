@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Meter reading tracker</title>
+<meta name="claude:search" content="A household meter reading tracker for electricity, water and gas. Log readings from your meter, see usage per day against your normal, get alerts for spikes, sustained rises and failed no-use leak checks, and see which tariff slab this billing cycle is heading for. Works like a utility passbook with an odometer display and a daily usage chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday household tool, calm, a little technical
+   IDEA the meter itself: black odometer wheels with a red last digit, plus a bill's slab table
+   PICTURE daily usage bars against your own "normal" line, high days in red, drawn large
+   COLOUR white ground, ink #121417, meter colour (amber for power, blue for water, green for gas) as the top band, red #d4202c for alerts
+   TYPE Barlow Condensed 700 + Inter
+   LAYOUT laptop: band with title, meter tabs, odometer and cycle figures; then chart + alerts left, add-reading + slab bar right; phone: band, add reading, chart, alerts, slabs, table */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101214);--ink:light-dark(#121417,#eef0f2);--grey:light-dark(#5b626b,#a2aab3);--rule:light-dark(#e3e6ea,#2a2f35);--panel:light-dark(#f4f5f7,#181b1f);--red:light-dark(#d4202c,#ff5964);--ok:light-dark(#1d7a45,#5fd28f);--accent:var(--amber);--amber:light-dark(#f5b400,#8a6500);--blue:light-dark(#6cc4f5,#1f5d82);--green:light-dark(#8fd694,#2c6e3a);--bandink:light-dark(#121417,#f5f6f7);--bar:light-dark(#3a4048,#8e98a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,32px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.top{background:var(--accent);color:var(--bandink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(18px,3vw,32px))}
+.top .in{display:grid;gap:16px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.top .in{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:end}}
+h1{font:700 clamp(34px,4.6vw,52px)/1.05 "Barlow Condensed",system-ui,sans-serif;letter-spacing:-.01em;margin:0}
+h2{font:700 24px/1.15 "Barlow Condensed",system-ui,sans-serif;margin:0 0 10px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tabs button[aria-pressed=true]{background:var(--bandink);color:var(--accent);border-color:var(--bandink)}
+.odo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.wheels{display:inline-flex;background:#111;border-radius:6px;padding:5px;gap:3px;box-shadow:inset 0 0 0 2px #444}
+.wheels span{display:inline-block;width:1.05em;text-align:center;font:700 clamp(26px,3.6vw,38px)/1.25 "Barlow Condensed",sans-serif;color:#f5f5f5;background:linear-gradient(#2a2a2a,#0c0c0c 45%,#0c0c0c 55%,#2a2a2a);border-radius:3px}
+.wheels span.dec{color:#fff;background:linear-gradient(#b3121c,#7a0b12 50%,#b3121c)}
+.wheels span.dot{width:.4em;background:none}
+.odo small{font-size:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5em),1fr));gap:8px 20px}
+.figs span{display:block;font-size:14px}
+.figs b{font:700 clamp(24px,2.8vw,34px)/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+button,.btn{font:600 15px/1 Inter,sans-serif;padding:10px 14px;min-height:44px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative}
+button:hover,.btn:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.small{min-height:36px;padding:6px 10px;font-size:14px}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.banner{background:var(--panel);border-bottom:1px solid var(--rule)}
+.banner .in{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:15px}
+.work{display:grid;gap:28px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.work{grid-template-columns:minmax(0,7fr) minmax(0,4fr)}.side{grid-column:2;grid-row:1 / span 2}}
+.side{order:-1;display:grid;gap:24px;align-content:start}
+@media(min-width:900px){.side{order:0}}
+.finding{font-size:15px;color:var(--grey);margin:-4px 0 8px}
+.fig{position:relative;height:clamp(240px,30vw,320px)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--grey);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--grey);margin-top:6px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--rule);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.field{margin-bottom:10px}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:500;margin:6px 0}
+.check input{width:20px;min-height:20px;height:20px;margin-top:2px;flex:none}
+.check small{display:block;color:var(--grey);font-weight:400}
+.err{color:var(--red);font-size:14px;font-weight:600;min-height:1em;margin:6px 0 0}
+.msg{font-size:14px;color:var(--ok);font-weight:600;margin:6px 0 0;min-height:1em}
+.alerts{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.alerts li{border-left:5px solid var(--grey);padding:8px 12px;background:var(--panel);border-radius:0 8px 8px 0}
+.alerts li.danger{border-color:var(--red)}
+.alerts li.warn{border-color:var(--accent)}
+.alerts li.ok{border-color:var(--ok)}
+.alerts b{display:block}
+.alerts p{margin:2px 0 0;font-size:15px;color:var(--grey)}
+.slabbar{display:flex;height:34px;border-radius:6px;overflow:hidden;position:relative;border:1px solid var(--rule)}
+.slabbar div{border-right:2px solid var(--bg);font-size:13px;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.slabbar .mark{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink)}
+.slabbar .mark.proj{background:var(--red)}
+.slabnote{font-size:15px;margin:8px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--grey);font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.bad td{color:var(--red)}
+.cols{display:grid;gap:28px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,7fr) minmax(0,4fr)}}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+details summary{cursor:pointer;font-weight:600}
+footer{color:var(--grey);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<header class="band top" id="top">
+  <div class="in">
+    <div>
+      <h1>Meter reading tracker</h1>
+      <div class="tabs" id="tabs" role="group" aria-label="Meter"></div>
+      <div class="odo"><span class="wheels" id="wheels" aria-label="Last reading"></span><small id="lastinfo"></small></div>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+</header>
+<div class="band banner" id="samplebar" hidden><div class="in"><span>You're looking at <b>sample data</b> for two made-up meters. Try adding a reading, or start with your own meters.</span><button class="small" id="fresh" type="button">Start fresh</button></div></div>
+<main class="band"><div class="in">
+  <div class="work">
+    <section>
+      <h2 id="charttitle">Usage per day</h2>
+      <p class="finding" id="chartnote"></p>
+      <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Daily usage chart"></svg></div>
+      <div class="key"><span><i style="background:var(--bar)"></i>day's usage</span><span><i style="background:var(--red)"></i>30%+ above normal</span><span><i style="background:var(--accent);height:3px"></i>your normal (median of the 4 weeks before)</span></div>
+    </section>
+    <aside class="side">
+      <form class="panel" id="addform" novalidate>
+        <h2>Add a reading</h2>
+        <div class="field"><label for="value">Meter reading <span id="unitlabel"></span></label><input id="value" inputmode="decimal" autocomplete="off" placeholder="e.g. 45231"></div>
+        <div class="row field">
+          <div><label for="date">Date</label><input id="date" type="date"></div>
+          <div><label for="time">Time (blank = now)</label><input id="time" type="time"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="quiet"><span>No-use check<small>Nothing was used since the last reading (all taps off / mains off). Any movement means a leak.</small></span></label>
+        <label class="check"><input type="checkbox" id="replaced"><span>New meter<small>The meter was replaced; this is its first reading.</small></span></label>
+        <div class="field"><label for="note">Note (optional)</label><input id="note" autocomplete="off"></div>
+        <button class="primary" type="submit">Save reading</button>
+        <p class="err" id="adderr" role="alert"></p><p class="msg" id="addmsg"></p>
+      </form>
+      <section>
+        <h2>This bill cycle</h2>
+        <div class="slabbar" id="slabbar"></div>
+        <p class="slabnote" id="slabnote"></p>
+      </section>
+    </aside>
+    <section>
+      <h2>Alerts</h2>
+      <ul class="alerts" id="alerts"></ul>
+    </section>
+  </div>
+</div></main>
+<section class="band"><div class="in cols">
+  <div>
+    <h2>Readings</h2>
+    <div class="scroll"><table><thead><tr><th>Date</th><th class="n">Reading</th><th class="n">Per day</th><th>Note</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p><button type="button" class="small" id="more" hidden></button></p>
+  </div>
+  <div style="display:grid;gap:24px;align-content:start">
+    <form class="panel" id="meterform" novalidate>
+      <h2>Meter settings</h2>
+      <div class="field"><label for="m-name">Name</label><input id="m-name"></div>
+      <div class="row field">
+        <div><label for="m-kind">Kind</label><select id="m-kind"><option value="electricity">Electricity</option><option value="water">Water</option><option value="gas">Gas</option></select></div>
+        <div><label for="m-unit">Unit</label><input id="m-unit"></div>
+      </div>
+      <div class="row field">
+        <div><label for="m-digits">Dial digits (whole)</label><input id="m-digits" inputmode="numeric" placeholder="5"></div>
+        <div><label for="m-fixed">Fixed charge ₹</label><input id="m-fixed" inputmode="decimal"></div>
+      </div>
+      <div class="row field">
+        <div><label for="m-start">Cycle starts on day</label><input id="m-start" inputmode="numeric"></div>
+        <div><label for="m-months">Cycle length</label><select id="m-months"><option value="1">Monthly</option><option value="2">Every 2 months</option></select></div>
+      </div>
+      <div class="field"><label for="m-slabs">Slabs: "up-to rate" per line, * for the rest</label><textarea id="m-slabs"></textarea></div>
+      <div class="field"><label for="m-mode">How slabs are billed</label><select id="m-mode"><option value="telescopic">Each slab at its own rate (telescopic)</option><option value="whole">All units at the highest slab reached</option></select></div>
+      <div class="btns"><button class="primary" type="submit">Save settings</button><button type="button" id="addmeter">Add another meter</button><button type="button" id="delmeter">Delete meter</button></div>
+      <p class="err" id="metererr" role="alert"></p><p class="msg" id="metermsg"></p>
+    </form>
+    <div class="panel">
+      <h2>Your data</h2>
+      <p style="margin:0 0 10px;font-size:15px">Stored only in this browser. Export a CSV now and then as a backup or to open in a spreadsheet.</p>
+      <div class="btns"><button type="button" id="export">Export CSV</button><label class="btn">Import CSV<input type="file" id="import" accept=".csv,text/csv"></label><button type="button" id="loadsample">Load sample data</button></div>
+      <p class="err" id="dataerr" role="alert"></p><p class="msg" id="datamsg"></p>
+    </div>
+  </div>
+</div></section>
+<footer class="band"><div class="in">Example slab rates are illustrative; copy your own board's tariff card into Meter settings. Usage between two readings is assumed even across the days in between. <a href="https://github.com/shishirashree/daily-builds/tree/main/010-meter-tracker">Source and CLI</a></div></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
