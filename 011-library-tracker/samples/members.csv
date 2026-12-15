@@ -1,0 +1,12 @@
+id,name,type,group,phone
+S101,Aarav Sharma,student,8-A,+919800000101
+S102,Diya Patel,student,8-A,+919800000102
+S103,Kabir Singh,student,8-B,+919800000103
+S104,Meera Iyer,student,8-B,
+S105,Rohan Das,student,9-A,+919800000105
+S106,Ananya Reddy,student,9-A,+919800000106
+S107,Ishaan Khan,student,10-A,+919800000107
+S108,Sara Joseph,student,10-A,+919800000108
+S109,Vivaan Gupta,student,10-A,+919800000109
+T201,Mrs. Lakshmi Rao,staff,Science,+919800000201
+T202,Mr. Arjun Mehta,staff,English,+919800000202
