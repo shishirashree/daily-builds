@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Library due-date tracker</title>
+<meta name="claude:search" content="A library register for small school and community libraries. Issue, return, renew and mark books lost by member ID and accession number; it works out due dates around closed days, charges overdue fines and prints overdue slips per class with ready-to-send reminder messages. Looks like a library desk with a due-date stamp card, overdue slips and member dues.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1626);--ink:light-dark(#141a26,#eef1f6);--mut:light-dark(#5b6476,#a4adbe);--blue:#1d3a6e;--blue2:light-dark(#e8eef8,#17233b);--red:light-dark(#c8281f,#ff6b5e);--rule:light-dark(#dfe3ea,#26324a);--card:light-dark(#f6f8fb,#141e33);--ok:light-dark(#1f6f43,#6fd29c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+header.band{background:var(--blue);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.2rem)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:800;margin:0 0 8px}
+h2{font-size:22px;margin:0 0 12px}
+header p{margin:0;color:#cfdaf0;max-width:62ch}
+.figs{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:22px;align-items:flex-end}
+.fig b{display:block;font-size:36px;line-height:1;font-weight:800}.fig span{font-size:14px;color:#cfdaf0}
+.fig.hot b{color:#ffb4ac}
+label{font-size:14px;color:var(--mut);display:block}
+header label{color:#cfdaf0}
+input,select,button,textarea{font:inherit;font-size:16px}
+input,select,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+header input{border-color:#5b77a8}
+button{min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--blue);background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+button.warn{background:var(--red);border-color:var(--red)}
+:focus-visible{outline:3px solid #ffb000;outline-offset:2px}
+.desk{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
+@media(max-width:820px){.desk{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px}.row>*{flex:1 1 140px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#msg{margin-top:12px;min-height:1.5em;font-weight:600}#msg.err{color:var(--red)}#msg.ok{color:var(--ok)}
+.stamp{border:2px dashed var(--rule);border-radius:10px;padding:14px;background:var(--bg)}
+.stamp h3{margin:0 0 6px;font-size:15px;color:var(--mut);font-weight:600}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.stamps div{font-size:14px;padding:6px 8px;border-left:3px solid var(--blue);background:var(--blue2);border-radius:3px}
+.stamps div.late{border-color:var(--red);color:var(--red)}
+.group{margin-top:18px}.group h3{margin:0 0 8px;font-size:17px;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.slip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.slip ul{margin:4px 0 0;padding-left:18px;font-size:15px}
+.slip .amt{font-weight:800;color:var(--red);text-align:right}
+.slip details{grid-column:1/-1;font-size:14px;color:var(--mut)}
+.lost{background:var(--red);color:#fff;font-size:12px;padding:1px 6px;border-radius:3px;margin-left:6px;font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.r,th.r{text-align:right}
+.owed{color:var(--red);font-weight:700}
+.muted{color:var(--mut);font-size:14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+section.alt{background:var(--blue2)}
+#status{font-size:13px;color:#cfdaf0;margin-top:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="in">
+  <h1 id="libname">Library desk</h1>
+  <p>Issue and take back books by member ID and accession number. Due dates skip closed days, fines are worked out on return, and overdue slips are ready per class.</p>
+  <div class="figs">
+    <div class="fig"><b id="fOut">0</b><span>on loan</span></div>
+    <div class="fig hot"><b id="fLate">0</b><span>overdue</span></div>
+    <div class="fig"><b id="fSoon">0</b><span>due in 3 days</span></div>
+    <div class="fig hot"><b id="fOwed">Rs 0</b><span>fines unpaid</span></div>
+    <div style="flex:0 1 190px"><label for="today">Library date</label><input type="date" id="today"></div>
+  </div>
+  <div id="status">Sample library (made-up school, dated 15 Dec 2026). Loading the Python engine…</div>
+</div></header>
+
+<section class="band"><div class="in desk">
+  <div>
+    <h2>At the desk</h2>
+    <form id="deskForm" class="card">
+      <div class="row">
+        <div><label for="mid">Member ID</label><input id="mid" list="memberList" autocomplete="off" placeholder="S101"></div>
+        <div><label for="acc">Accession no.</label><input id="acc" list="bookList" autocomplete="off" placeholder="B020"></div>
+      </div>
+      <div class="btns">
+        <button type="submit" id="bIssue">Issue</button>
+        <button type="button" id="bReturn" class="ghost">Return</button>
+        <button type="button" id="bRenew" class="ghost">Renew</button>
+        <button type="button" id="bLost" class="ghost">Mark lost…</button>
+      </div>
+      <div id="msg" role="status"></div>
+    </form>
+    <datalist id="memberList"></datalist><datalist id="bookList"></datalist>
+  </div>
+  <div class="stamp" id="card">
+    <h3>Member card</h3>
+    <div id="cardBody" class="muted">Type a member ID to see their books, due dates and dues.</div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="in">
+  <h2 id="odTitle">Overdue slips</h2>
+  <p class="muted" style="margin-top:-6px">Grouped by class or department, to hand to a class teacher or paste into WhatsApp. Fines shown are what is owed if returned today.</p>
+  <div id="slips"></div>
+</div></section>
+
+<section class="band"><div class="in two">
+  <div>
+    <h2>Due in the next 3 days</h2>
+    <div class="scroll"><table class="stack" id="soonT"></table></div>
+  </div>
+  <div>
+    <h2>Fines owed</h2>
+    <form id="payForm" class="row" style="margin-bottom:10px">
+      <div><label for="payMid">Member ID</label><input id="payMid" list="memberList"></div>
+      <div><label for="payAmt">Amount (Rs)</label><input id="payAmt" type="number" min="1" step="1" inputmode="decimal"></div>
+      <div style="flex:0 0 auto;align-self:end;display:flex;gap:8px"><button type="submit">Paid</button><button type="button" class="ghost" id="bWaive">Waive</button></div>
+    </form>
+    <div class="scroll"><table class="stack" id="owedT"></table></div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="in">
+  <h2>Catalogue</h2>
+  <div class="row" style="margin-bottom:10px"><div><label for="q">Search title, author or accession no.</label><input id="q" type="search"></div></div>
+  <div class="scroll"><table class="stack" id="booksT"></table></div>
+</div></section>
+
+<section class="band"><div class="in two">
+  <div>
+    <h2>Lending rules</h2>
+    <form id="ruleForm" class="card">
+      <div class="row">
+        <div><label for="rName">Library name</label><input id="rName"></div>
+      </div>
+      <div id="ruleRows"></div>
+      <div class="row" style="margin-top:10px">
+        <div><label for="rGrace">Grace days</label><input id="rGrace" type="number" min="0"></div>
+        <div><label for="rCap">Max fine per book</label><input id="rCap" type="number" min="0"></div>
+        <div><label for="rBlock">Block issues at dues of</label><input id="rBlock" type="number" min="0"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div><label for="rClosed">Closed weekdays</label><input id="rClosed" placeholder="sun"></div>
+        <div><label for="rHol">Holidays (YYYY-MM-DD, comma separated)</label><input id="rHol"></div>
+      </div>
+      <div class="btns"><button type="submit">Save rules</button></div>
+    </form>
+  </div>
+  <div>
+    <h2>Add or import</h2>
+    <form id="addMember" class="card" style="margin-bottom:12px">
+      <div class="row">
+        <div><label for="nmId">Member ID</label><input id="nmId"></div>
+        <div><label for="nmName">Name</label><input id="nmName"></div>
+        <div><label for="nmType">Type</label><select id="nmType"></select></div>
+        <div><label for="nmGrp">Class / dept</label><input id="nmGrp"></div>
+        <div><label for="nmPhone">Phone</label><input id="nmPhone" inputmode="tel"></div>
+      </div>
+      <div class="btns"><button type="submit">Add member</button></div>
+    </form>
+    <form id="addBook" class="card" style="margin-bottom:12px">
+      <div class="row">
+        <div><label for="nbAcc">Accession no.</label><input id="nbAcc"></div>
+        <div><label for="nbTitle">Title</label><input id="nbTitle"></div>
+        <div><label for="nbAuthor">Author</label><input id="nbAuthor"></div>
+        <div><label for="nbPrice">Price</label><input id="nbPrice" type="number" min="0"></div>
+      </div>
+      <div class="btns"><button type="submit">Add book</button></div>
+    </form>
+    <div class="card">
+      <div class="row">
+        <div><label for="impKind">Import a CSV of</label><select id="impKind"><option value="books">books (acc,title,author,price)</option><option value="members">members (id,name,type,group,phone)</option><option value="loans">past loans (acc,member_id,issued,returned,fine_paid)</option></select></div>
+        <div><label for="impFile">CSV file</label><input id="impFile" type="file" accept=".csv,text/csv"></div>
+      </div>
+      <div class="btns"><button type="button" class="ghost" id="bSample">Reload sample library</button><button type="button" class="warn" id="bEmpty">Start an empty library…</button></div>
+      <p class="muted">Everything stays in this browser. The command-line version keeps the same register in a SQLite file.</p>
+    </div>
+  </div>
+</div></section>
+
+<script>
+const SAMPLE_CSV = {"books": "acc,title,author,price\nB001,Wings of Fire,A. P. J. Abdul Kalam,250\nB002,The Story of My Experiments with Truth,M. K. Gandhi,180\nB003,Malgudi Days,R. K. Narayan,199\nB004,The Room on the Roof,Ruskin Bond,175\nB005,Swami and Friends,R. K. Narayan,160\nB006,NCERT Exemplar Mathematics Class 10,NCERT,120\nB007,Concepts of Physics Vol 1,H. C. Verma,450\nB008,Panchatantra Stories,Vishnu Sharma,150\nB009,Ignited Minds,A. P. J. Abdul Kalam,220\nB010,The Blue Umbrella,Ruskin Bond,99\nB011,A Brief History of Time,Stephen Hawking,399\nB012,Harry Potter and the Philosopher's Stone,J. K. Rowling,399\nB013,Gitanjali,Rabindranath Tagore,140\nB014,Matilda,Roald Dahl,299\nB015,Oxford Student Atlas for India,Oxford,325\nB016,Tenali Raman Stories,Traditional,110\nB017,Wonder,R. J. Palacio,350\nB018,The Diary of a Young Girl,Anne Frank,199\nB019,Objective General Knowledge,Lucent,210\nB020,Godaan,Premchand,175\n", "members": "id,name,type,group,phone\nS101,Aarav Sharma,student,8-A,+919800000101\nS102,Diya Patel,student,8-A,+919800000102\nS103,Kabir Singh,student,8-B,+919800000103\nS104,Meera Iyer,student,8-B,\nS105,Rohan Das,student,9-A,+919800000105\nS106,Ananya Reddy,student,9-A,+919800000106\nS107,Ishaan Khan,student,10-A,+919800000107\nS108,Sara Joseph,student,10-A,+919800000108\nS109,Vivaan Gupta,student,10-A,+919800000109\nT201,Mrs. Lakshmi Rao,staff,Science,+919800000201\nT202,Mr. Arjun Mehta,staff,English,+919800000202\n", "loans": "acc,member_id,issued,returned,fine_paid\nB012,S101,2026-10-01,2026-10-20,yes\nB014,S102,2026-10-05,2026-10-17,\nB017,S103,2026-10-06,2026-10-30,\nB003,S105,2026-10-12,2026-10-24,\nB012,S106,2026-10-21,2026-11-14,yes\nB010,S107,2026-11-02,2026-11-13,\nB008,S102,2026-11-03,2026-11-12,\nB016,S104,2026-11-05,2026-11-24,\nB007,S109,2026-09-21,,\nB001,S101,2026-11-17,,\nB004,S101,2026-11-24,,\nB012,S103,2026-11-18,,\nB005,S105,2026-11-20,,\nB018,S106,2026-11-25,,\nB006,S108,2026-12-02,,\nB017,S102,2026-12-03,,\nB014,S104,2026-12-05,,\nB011,T201,2026-11-02,,\nB019,T202,2026-11-28,,\n"};
+const SAMPLE_RESULT = {"state": "{\"policy\": {\"name\": \"Sunrise School Library\", \"rules\": {\"student\": {\"loan_days\": 14, \"max_books\": 2, \"fine_per_day\": 1.0, \"max_renewals\": 1}, \"staff\": {\"loan_days\": 30, \"max_books\": 5, \"fine_per_day\": 0.0, \"max_renewals\": 2}}, \"grace_days\": 0, \"fine_cap\": 100.0, \"fine_counts\": \"calendar\", \"closed_weekdays\": [\"sun\"], \"holidays\": [\"2026-12-25\"], \"block_at_balance\": 50.0, \"lost_after_days\": 60}, \"books\": [{\"acc\": \"B001\", \"title\": \"Wings of Fire\", \"author\": \"A. P. J. Abdul Kalam\", \"price\": 250.0, \"status\": \"available\"}, {\"acc\": \"B002\", \"title\": \"The Story of My Experiments with Truth\", \"author\": \"M. K. Gandhi\", \"price\": 180.0, \"status\": \"available\"}, {\"acc\": \"B003\", \"title\": \"Malgudi Days\", \"author\": \"R. K. Narayan\", \"price\": 199.0, \"status\": \"available\"}, {\"acc\": \"B004\", \"title\": \"The Room on the Roof\", \"author\": \"Ruskin Bond\", \"price\": 175.0, \"status\": \"available\"}, {\"acc\": \"B005\", \"title\": \"Swami and Friends\", \"author\": \"R. K. Narayan\", \"price\": 160.0, \"status\": \"available\"}, {\"acc\": \"B006\", \"title\": \"NCERT Exemplar Mathematics Class 10\", \"author\": \"NCERT\", \"price\": 120.0, \"status\": \"available\"}, {\"acc\": \"B007\", \"title\": \"Concepts of Physics Vol 1\", \"author\": \"H. C. Verma\", \"price\": 450.0, \"status\": \"available\"}, {\"acc\": \"B008\", \"title\": \"Panchatantra Stories\", \"author\": \"Vishnu Sharma\", \"price\": 150.0, \"status\": \"available\"}, {\"acc\": \"B009\", \"title\": \"Ignited Minds\", \"author\": \"A. P. J. Abdul Kalam\", \"price\": 220.0, \"status\": \"available\"}, {\"acc\": \"B010\", \"title\": \"The Blue Umbrella\", \"author\": \"Ruskin Bond\", \"price\": 99.0, \"status\": \"available\"}, {\"acc\": \"B011\", \"title\": \"A Brief History of Time\", \"author\": \"Stephen Hawking\", \"price\": 399.0, \"status\": \"available\"}, {\"acc\": \"B012\", \"title\": \"Harry Potter and the Philosopher's Stone\", \"author\": \"J. K. Rowling\", \"price\": 399.0, \"status\": \"available\"}, {\"acc\": \"B013\", \"title\": \"Gitanjali\", \"author\": \"Rabindranath Tagore\", \"price\": 140.0, \"status\": \"available\"}, {\"acc\": \"B014\", \"title\": \"Matilda\", \"author\": \"Roald Dahl\", \"price\": 299.0, \"status\": \"available\"}, {\"acc\": \"B015\", \"title\": \"Oxford Student Atlas for India\", \"author\": \"Oxford\", \"price\": 325.0, \"status\": \"available\"}, {\"acc\": \"B016\", \"title\": \"Tenali Raman Stories\", \"author\": \"Traditional\", \"price\": 110.0, \"status\": \"available\"}, {\"acc\": \"B017\", \"title\": \"Wonder\", \"author\": \"R. J. Palacio\", \"price\": 350.0, \"status\": \"available\"}, {\"acc\": \"B018\", \"title\": \"The Diary of a Young Girl\", \"author\": \"Anne Frank\", \"price\": 199.0, \"status\": \"available\"}, {\"acc\": \"B019\", \"title\": \"Objective General Knowledge\", \"author\": \"Lucent\", \"price\": 210.0, \"status\": \"available\"}, {\"acc\": \"B020\", \"title\": \"Godaan\", \"author\": \"Premchand\", \"price\": 175.0, \"status\": \"available\"}], \"members\": [{\"id\": \"S101\", \"name\": \"Aarav Sharma\", \"type\": \"student\", \"grp\": \"8-A\", \"phone\": \"+919800000101\", \"active\": true}, {\"id\": \"S102\", \"name\": \"Diya Patel\", \"type\": \"student\", \"grp\": \"8-A\", \"phone\": \"+919800000102\", \"active\": true}, {\"id\": \"S103\", \"name\": \"Kabir Singh\", \"type\": \"student\", \"grp\": \"8-B\", \"phone\": \"+919800000103\", \"active\": true}, {\"id\": \"S104\", \"name\": \"Meera Iyer\", \"type\": \"student\", \"grp\": \"8-B\", \"phone\": \"\", \"active\": true}, {\"id\": \"S105\", \"name\": \"Rohan Das\", \"type\": \"student\", \"grp\": \"9-A\", \"phone\": \"+919800000105\", \"active\": true}, {\"id\": \"S106\", \"name\": \"Ananya Reddy\", \"type\": \"student\", \"grp\": \"9-A\", \"phone\": \"+919800000106\", \"active\": true}, {\"id\": \"S107\", \"name\": \"Ishaan Khan\", \"type\": \"student\", \"grp\": \"10-A\", \"phone\": \"+919800000107\", \"active\": true}, {\"id\": \"S108\", \"name\": \"Sara Joseph\", \"type\": \"student\", \"grp\": \"10-A\", \"phone\": \"+919800000108\", \"active\": true}, {\"id\": \"S109\", \"name\": \"Vivaan Gupta\", \"type\": \"student\", \"grp\": \"10-A\", \"phone\": \"+919800000109\", \"active\": true}, {\"id\": \"T201\", \"name\": \"Mrs. Lakshmi Rao\", \"type\": \"staff\", \"grp\": \"Science\", \"phone\": \"+919800000201\", \"active\": true}, {\"id\": \"T202\", \"name\": \"Mr. Arjun Mehta\", \"type\": \"staff\", \"grp\": \"English\", \"phone\": \"+919800000202\", \"active\": true}], \"loans\": [{\"id\": 1, \"acc\": \"B007\", \"member_id\": \"S109\", \"issued\": \"2026-09-21\", \"due\": \"2026-10-05\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 2, \"acc\": \"B012\", \"member_id\": \"S101\", \"issued\": \"2026-10-01\", \"due\": \"2026-10-15\", \"returned\": \"2026-10-20\", \"renewals\": 0, \"fine\": 5.0, \"lost\": false}, {\"id\": 3, \"acc\": \"B014\", \"member_id\": \"S102\", \"issued\": \"2026-10-05\", \"due\": \"2026-10-19\", \"returned\": \"2026-10-17\", \"renewals\": 0, \"fine\": 0.0, \"lost\": false}, {\"id\": 4, \"acc\": \"B017\", \"member_id\": \"S103\", \"issued\": \"2026-10-06\", \"due\": \"2026-10-20\", \"returned\": \"2026-10-30\", \"renewals\": 0, \"fine\": 10.0, \"lost\": false}, {\"id\": 5, \"acc\": \"B003\", \"member_id\": \"S105\", \"issued\": \"2026-10-12\", \"due\": \"2026-10-26\", \"returned\": \"2026-10-24\", \"renewals\": 0, \"fine\": 0.0, \"lost\": false}, {\"id\": 6, \"acc\": \"B012\", \"member_id\": \"S106\", \"issued\": \"2026-10-21\", \"due\": \"2026-11-04\", \"returned\": \"2026-11-14\", \"renewals\": 0, \"fine\": 10.0, \"lost\": false}, {\"id\": 7, \"acc\": \"B010\", \"member_id\": \"S107\", \"issued\": \"2026-11-02\", \"due\": \"2026-11-16\", \"returned\": \"2026-11-13\", \"renewals\": 0, \"fine\": 0.0, \"lost\": false}, {\"id\": 8, \"acc\": \"B011\", \"member_id\": \"T201\", \"issued\": \"2026-11-02\", \"due\": \"2026-12-02\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 9, \"acc\": \"B008\", \"member_id\": \"S102\", \"issued\": \"2026-11-03\", \"due\": \"2026-11-17\", \"returned\": \"2026-11-12\", \"renewals\": 0, \"fine\": 0.0, \"lost\": false}, {\"id\": 10, \"acc\": \"B016\", \"member_id\": \"S104\", \"issued\": \"2026-11-05\", \"due\": \"2026-11-19\", \"returned\": \"2026-11-24\", \"renewals\": 0, \"fine\": 5.0, \"lost\": false}, {\"id\": 11, \"acc\": \"B001\", \"member_id\": \"S101\", \"issued\": \"2026-11-17\", \"due\": \"2026-12-01\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 12, \"acc\": \"B012\", \"member_id\": \"S103\", \"issued\": \"2026-11-18\", \"due\": \"2026-12-02\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 13, \"acc\": \"B005\", \"member_id\": \"S105\", \"issued\": \"2026-11-20\", \"due\": \"2026-12-04\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 14, \"acc\": \"B004\", \"member_id\": \"S101\", \"issued\": \"2026-11-24\", \"due\": \"2026-12-08\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 15, \"acc\": \"B018\", \"member_id\": \"S106\", \"issued\": \"2026-11-25\", \"due\": \"2026-12-09\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 16, \"acc\": \"B019\", \"member_id\": \"T202\", \"issued\": \"2026-11-28\", \"due\": \"2026-12-28\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 17, \"acc\": \"B006\", \"member_id\": \"S108\", \"issued\": \"2026-12-02\", \"due\": \"2026-12-16\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 18, \"acc\": \"B017\", \"member_id\": \"S102\", \"issued\": \"2026-12-03\", \"due\": \"2026-12-17\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}, {\"id\": 19, \"acc\": \"B014\", \"member_id\": \"S104\", \"issued\": \"2026-12-05\", \"due\": \"2026-12-19\", \"returned\": null, \"renewals\": 0, \"fine\": null, \"lost\": false}], \"entries\": [{\"id\": 1, \"member_id\": \"S101\", \"on\": \"2026-10-20\", \"kind\": \"fine\", \"amount\": 5.0, \"loan_id\": 2, \"note\": \"B012 returned 5 day(s) late\"}, {\"id\": 2, \"member_id\": \"S101\", \"on\": \"2026-10-20\", \"kind\": \"payment\", \"amount\": -5.0, \"loan_id\": null, \"note\": \"paid (register)\"}, {\"id\": 3, \"member_id\": \"S103\", \"on\": \"2026-10-30\", \"kind\": \"fine\", \"amount\": 10.0, \"loan_id\": 4, \"note\": \"B017 returned 10 day(s) late\"}, {\"id\": 4, \"member_id\": \"S106\", \"on\": \"2026-11-14\", \"kind\": \"fine\", \"amount\": 10.0, \"loan_id\": 6, \"note\": \"B012 returned 10 day(s) late\"}, {\"id\": 5, \"member_id\": \"S106\", \"on\": \"2026-11-14\", \"kind\": \"payment\", \"amount\": -10.0, \"loan_id\": null, \"note\": \"paid (register)\"}, {\"id\": 6, \"member_id\": \"S104\", \"on\": \"2026-11-24\", \"kind\": \"fine\", \"amount\": 5.0, \"loan_id\": 10, \"note\": \"B016 returned 5 day(s) late\"}]}", "today": "2026-12-15", "policy": {"name": "Sunrise School Library", "rules": {"student": {"loan_days": 14, "max_books": 2, "fine_per_day": 1.0, "max_renewals": 1}, "staff": {"loan_days": 30, "max_books": 5, "fine_per_day": 0.0, "max_renewals": 2}}, "grace_days": 0, "fine_cap": 100.0, "fine_counts": "calendar", "closed_weekdays": ["sun"], "holidays": ["2026-12-25"], "block_at_balance": 50.0, "lost_after_days": 60}, "on_loan": [{"acc": "B007", "title": "Concepts of Physics Vol 1", "member_id": "S109", "name": "Vivaan Gupta", "type": "student", "grp": "10-A", "phone": "+919800000109", "issued": "2026-09-21", "due": "2026-10-05", "renewals": 0, "days_left": -71, "late_days": 71, "fine_so_far": 71.0, "probably_lost": true}, {"acc": "B001", "title": "Wings of Fire", "member_id": "S101", "name": "Aarav Sharma", "type": "student", "grp": "8-A", "phone": "+919800000101", "issued": "2026-11-17", "due": "2026-12-01", "renewals": 0, "days_left": -14, "late_days": 14, "fine_so_far": 14.0, "probably_lost": false}, {"acc": "B011", "title": "A Brief History of Time", "member_id": "T201", "name": "Mrs. Lakshmi Rao", "type": "staff", "grp": "Science", "phone": "+919800000201", "issued": "2026-11-02", "due": "2026-12-02", "renewals": 0, "days_left": -13, "late_days": 13, "fine_so_far": 0.0, "probably_lost": false}, {"acc": "B012", "title": "Harry Potter and the Philosopher's Stone", "member_id": "S103", "name": "Kabir Singh", "type": "student", "grp": "8-B", "phone": "+919800000103", "issued": "2026-11-18", "due": "2026-12-02", "renewals": 0, "days_left": -13, "late_days": 13, "fine_so_far": 13.0, "probably_lost": false}, {"acc": "B005", "title": "Swami and Friends", "member_id": "S105", "name": "Rohan Das", "type": "student", "grp": "9-A", "phone": "+919800000105", "issued": "2026-11-20", "due": "2026-12-04", "renewals": 0, "days_left": -11, "late_days": 11, "fine_so_far": 11.0, "probably_lost": false}, {"acc": "B004", "title": "The Room on the Roof", "member_id": "S101", "name": "Aarav Sharma", "type": "student", "grp": "8-A", "phone": "+919800000101", "issued": "2026-11-24", "due": "2026-12-08", "renewals": 0, "days_left": -7, "late_days": 7, "fine_so_far": 7.0, "probably_lost": false}, {"acc": "B018", "title": "The Diary of a Young Girl", "member_id": "S106", "name": "Ananya Reddy", "type": "student", "grp": "9-A", "phone": "+919800000106", "issued": "2026-11-25", "due": "2026-12-09", "renewals": 0, "days_left": -6, "late_days": 6, "fine_so_far": 6.0, "probably_lost": false}, {"acc": "B006", "title": "NCERT Exemplar Mathematics Class 10", "member_id": "S108", "name": "Sara Joseph", "type": "student", "grp": "10-A", "phone": "+919800000108", "issued": "2026-12-02", "due": "2026-12-16", "renewals": 0, "days_left": 1, "late_days": 0, "fine_so_far": 0.0, "probably_lost": false}, {"acc": "B017", "title": "Wonder", "member_id": "S102", "name": "Diya Patel", "type": "student", "grp": "8-A", "phone": "+919800000102", "issued": "2026-12-03", "due": "2026-12-17", "renewals": 0, "days_left": 2, "late_days": 0, "fine_so_far": 0.0, "probably_lost": false}, {"acc": "B014", "title": "Matilda", "member_id": "S104", "name": "Meera Iyer", "type": "student", "grp": "8-B", "phone": "", "issued": "2026-12-05", "due": "2026-12-19", "renewals": 0, "days_left": 4, "late_days": 0, "fine_so_far": 0.0, "probably_lost": false}, {"acc": "B019", "title": "Objective General Knowledge", "member_id": "T202", "name": "Mr. Arjun Mehta", "type": "staff", "grp": "English", "phone": "+919800000202", "issued": "2026-11-28", "due": "2026-12-28", "renewals": 0, "days_left": 13, "late_days": 0, "fine_so_far": 0.0, "probably_lost": false}], "reminders": [{"group": "8-A", "members": [{"member_id": "S101", "name": "Aarav Sharma", "phone": "+919800000101", "books": [{"acc": "B001", "title": "Wings of Fire", "member_id": "S101", "name": "Aarav Sharma", "type": "student", "grp": "8-A", "phone": "+919800000101", "issued": "2026-11-17", "due": "2026-12-01", "renewals": 0, "days_left": -14, "late_days": 14, "fine_so_far": 14.0, "probably_lost": false}, {"acc": "B004", "title": "The Room on the Roof", "member_id": "S101", "name": "Aarav Sharma", "type": "student", "grp": "8-A", "phone": "+919800000101", "issued": "2026-11-24", "due": "2026-12-08", "renewals": 0, "days_left": -7, "late_days": 7, "fine_so_far": 7.0, "probably_lost": false}], "fine_so_far": 21.0, "unpaid": 0.0, "message": "Dear Aarav Sharma, 2 library books are overdue: \"Wings of Fire\" (due 01 Dec, 14 days late); \"The Room on the Roof\" (due 08 Dec, 7 days late). Fine so far: Rs 21. Please return them at the earliest. - Sunrise School Library"}]}, {"group": "8-B", "members": [{"member_id": "S103", "name": "Kabir Singh", "phone": "+919800000103", "books": [{"acc": "B012", "title": "Harry Potter and the Philosopher's Stone", "member_id": "S103", "name": "Kabir Singh", "type": "student", "grp": "8-B", "phone": "+919800000103", "issued": "2026-11-18", "due": "2026-12-02", "renewals": 0, "days_left": -13, "late_days": 13, "fine_so_far": 13.0, "probably_lost": false}], "fine_so_far": 13.0, "unpaid": 10.0, "message": "Dear Kabir Singh, 1 library book is overdue: \"Harry Potter and the Philosopher's Stone\" (due 02 Dec, 13 days late). Fine so far: Rs 13 (plus Rs 10 unpaid from earlier). Please return it at the earliest. - Sunrise School Library"}]}, {"group": "9-A", "members": [{"member_id": "S106", "name": "Ananya Reddy", "phone": "+919800000106", "books": [{"acc": "B018", "title": "The Diary of a Young Girl", "member_id": "S106", "name": "Ananya Reddy", "type": "student", "grp": "9-A", "phone": "+919800000106", "issued": "2026-11-25", "due": "2026-12-09", "renewals": 0, "days_left": -6, "late_days": 6, "fine_so_far": 6.0, "probably_lost": false}], "fine_so_far": 6.0, "unpaid": 0.0, "message": "Dear Ananya Reddy, 1 library book is overdue: \"The Diary of a Young Girl\" (due 09 Dec, 6 days late). Fine so far: Rs 6. Please return it at the earliest. - Sunrise School Library"}, {"member_id": "S105", "name": "Rohan Das", "phone": "+919800000105", "books": [{"acc": "B005", "title": "Swami and Friends", "member_id": "S105", "name": "Rohan Das", "type": "student", "grp": "9-A", "phone": "+919800000105", "issued": "2026-11-20", "due": "2026-12-04", "renewals": 0, "days_left": -11, "late_days": 11, "fine_so_far": 11.0, "probably_lost": false}], "fine_so_far": 11.0, "unpaid": 0.0, "message": "Dear Rohan Das, 1 library book is overdue: \"Swami and Friends\" (due 04 Dec, 11 days late). Fine so far: Rs 11. Please return it at the earliest. - Sunrise School Library"}]}, {"group": "10-A", "members": [{"member_id": "S109", "name": "Vivaan Gupta", "phone": "+919800000109", "books": [{"acc": "B007", "title": "Concepts of Physics Vol 1", "member_id": "S109", "name": "Vivaan Gupta", "type": "student", "grp": "10-A", "phone": "+919800000109", "issued": "2026-09-21", "due": "2026-10-05", "renewals": 0, "days_left": -71, "late_days": 71, "fine_so_far": 71.0, "probably_lost": true}], "fine_so_far": 71.0, "unpaid": 0.0, "message": "Dear Vivaan Gupta, 1 library book is overdue: \"Concepts of Physics Vol 1\" (due 05 Oct, 71 days late). Fine so far: Rs 71. Please return it at the earliest. - Sunrise School Library"}]}, {"group": "Science", "members": [{"member_id": "T201", "name": "Mrs. Lakshmi Rao", "phone": "+919800000201", "books": [{"acc": "B011", "title": "A Brief History of Time", "member_id": "T201", "name": "Mrs. Lakshmi Rao", "type": "staff", "grp": "Science", "phone": "+919800000201", "issued": "2026-11-02", "due": "2026-12-02", "renewals": 0, "days_left": -13, "late_days": 13, "fine_so_far": 0.0, "probably_lost": false}], "fine_so_far": 0.0, "unpaid": 0.0, "message": "Dear Mrs. Lakshmi Rao, 1 library book is overdue: \"A Brief History of Time\" (due 02 Dec, 13 days late). Please return it at the earliest. - Sunrise School Library"}]}], "stats": {"since": "2026-12-01", "on": "2026-12-15", "books": 20, "on_loan": 11, "overdue": 7, "probably_lost": 1, "lost": 0, "never_borrowed": 5, "issues_in_period": 3, "returned_late_in_period": 0, "fines_collected": 0.0, "fines_outstanding": 15.0, "top_titles": [["NCERT Exemplar Mathematics Class 10", 1], ["Wonder", 1], ["Matilda", 1]], "top_debtors": [["Kabir Singh", 10.0], ["Meera Iyer", 5.0]]}, "books": [{"acc": "B001", "title": "Wings of Fire", "author": "A. P. J. Abdul Kalam", "price": 250.0, "status": "available", "where": "out to S101 till 2026-12-01"}, {"acc": "B002", "title": "The Story of My Experiments with Truth", "author": "M. K. Gandhi", "price": 180.0, "status": "available", "where": "on shelf"}, {"acc": "B003", "title": "Malgudi Days", "author": "R. K. Narayan", "price": 199.0, "status": "available", "where": "on shelf"}, {"acc": "B004", "title": "The Room on the Roof", "author": "Ruskin Bond", "price": 175.0, "status": "available", "where": "out to S101 till 2026-12-08"}, {"acc": "B005", "title": "Swami and Friends", "author": "R. K. Narayan", "price": 160.0, "status": "available", "where": "out to S105 till 2026-12-04"}, {"acc": "B006", "title": "NCERT Exemplar Mathematics Class 10", "author": "NCERT", "price": 120.0, "status": "available", "where": "out to S108 till 2026-12-16"}, {"acc": "B007", "title": "Concepts of Physics Vol 1", "author": "H. C. Verma", "price": 450.0, "status": "available", "where": "out to S109 till 2026-10-05"}, {"acc": "B008", "title": "Panchatantra Stories", "author": "Vishnu Sharma", "price": 150.0, "status": "available", "where": "on shelf"}, {"acc": "B009", "title": "Ignited Minds", "author": "A. P. J. Abdul Kalam", "price": 220.0, "status": "available", "where": "on shelf"}, {"acc": "B010", "title": "The Blue Umbrella", "author": "Ruskin Bond", "price": 99.0, "status": "available", "where": "on shelf"}, {"acc": "B011", "title": "A Brief History of Time", "author": "Stephen Hawking", "price": 399.0, "status": "available", "where": "out to T201 till 2026-12-02"}, {"acc": "B012", "title": "Harry Potter and the Philosopher's Stone", "author": "J. K. Rowling", "price": 399.0, "status": "available", "where": "out to S103 till 2026-12-02"}, {"acc": "B013", "title": "Gitanjali", "author": "Rabindranath Tagore", "price": 140.0, "status": "available", "where": "on shelf"}, {"acc": "B014", "title": "Matilda", "author": "Roald Dahl", "price": 299.0, "status": "available", "where": "out to S104 till 2026-12-19"}, {"acc": "B015", "title": "Oxford Student Atlas for India", "author": "Oxford", "price": 325.0, "status": "available", "where": "on shelf"}, {"acc": "B016", "title": "Tenali Raman Stories", "author": "Traditional", "price": 110.0, "status": "available", "where": "on shelf"}, {"acc": "B017", "title": "Wonder", "author": "R. J. Palacio", "price": 350.0, "status": "available", "where": "out to S102 till 2026-12-17"}, {"acc": "B018", "title": "The Diary of a Young Girl", "author": "Anne Frank", "price": 199.0, "status": "available", "where": "out to S106 till 2026-12-09"}, {"acc": "B019", "title": "Objective General Knowledge", "author": "Lucent", "price": 210.0, "status": "available", "where": "out to T202 till 2026-12-28"}, {"acc": "B020", "title": "Godaan", "author": "Premchand", "price": 175.0, "status": "available", "where": "on shelf"}], "members": [{"id": "S101", "name": "Aarav Sharma", "type": "student", "grp": "8-A", "phone": "+919800000101", "active": true, "balance": 0.0, "out": 2}, {"id": "S102", "name": "Diya Patel", "type": "student", "grp": "8-A", "phone": "+919800000102", "active": true, "balance": 0.0, "out": 1}, {"id": "S103", "name": "Kabir Singh", "type": "student", "grp": "8-B", "phone": "+919800000103", "active": true, "balance": 10.0, "out": 1}, {"id": "S104", "name": "Meera Iyer", "type": "student", "grp": "8-B", "phone": "", "active": true, "balance": 5.0, "out": 1}, {"id": "S105", "name": "Rohan Das", "type": "student", "grp": "9-A", "phone": "+919800000105", "active": true, "balance": 0.0, "out": 1}, {"id": "S106", "name": "Ananya Reddy", "type": "student", "grp": "9-A", "phone": "+919800000106", "active": true, "balance": 0.0, "out": 1}, {"id": "S107", "name": "Ishaan Khan", "type": "student", "grp": "10-A", "phone": "+919800000107", "active": true, "balance": 0.0, "out": 0}, {"id": "S108", "name": "Sara Joseph", "type": "student", "grp": "10-A", "phone": "+919800000108", "active": true, "balance": 0.0, "out": 1}, {"id": "S109", "name": "Vivaan Gupta", "type": "student", "grp": "10-A", "phone": "+919800000109", "active": true, "balance": 0.0, "out": 1}, {"id": "T201", "name": "Mrs. Lakshmi Rao", "type": "staff", "grp": "Science", "phone": "+919800000201", "active": true, "balance": 0.0, "out": 1}, {"id": "T202", "name": "Mr. Arjun Mehta", "type": "staff", "grp": "English", "phone": "+919800000202", "active": true, "balance": 0.0, "out": 1}]};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/pyodide@0.26.4/pyodide.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rs = n => "Rs " + (+n).toLocaleString("en-IN");
+const fmt = iso => { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m-1, d).toLocaleDateString("en-IN", {day:"numeric", month:"short"}); };
+const localToday = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
+const KEY = "libtrack.view.v1";
+let view = SAMPLE_RESULT, web = null, pendingLost = false, pendingEmpty = false;
+
+function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.state) return v; } catch (e) {} return null; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) {} }
+function say(text, ok) { const m = $("msg"); m.textContent = text; m.className = ok ? "ok" : "err"; }
+
+function render() {
+  const v = view, late = v.on_loan.filter(x => x.days_left < 0), soon = v.on_loan.filter(x => x.days_left >= 0 && x.days_left <= 3);
+  $("libname").textContent = v.policy.name || "Library desk";
+  $("today").value = v.today;
+  $("fOut").textContent = v.on_loan.length; $("fLate").textContent = late.length; $("fSoon").textContent = soon.length;
+  $("fOwed").textContent = rs(v.stats.fines_outstanding);
+  $("memberList").innerHTML = v.members.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+  $("bookList").innerHTML = v.books.map(b => `<option value="${esc(b.acc)}">${esc(b.title)}</option>`).join("");
+  $("odTitle").textContent = late.length ? `${late.length} overdue book${late.length > 1 ? "s" : ""}, ${v.reminders.reduce((n,g)=>n+g.members.length,0)} borrowers` : "Nothing overdue";
+  $("slips").innerHTML = v.reminders.map(g => `<div class="group"><h3>${esc(g.group)}</h3>${g.members.map(m => `
+    <div class="slip"><div><b>${esc(m.name)}</b> <span class="muted">${esc(m.member_id)}${m.phone ? " · " + esc(m.phone) : ""}</span>
+      <ul>${m.books.map(b => `<li>${esc(b.title)} <span class="muted">[${esc(b.acc)}] due ${fmt(b.due)}, ${b.late_days} day${b.late_days == 1 ? "" : "s"} late</span>${b.probably_lost ? '<span class="lost">over 2 months</span>' : ""}</li>`).join("")}</ul></div>
+      <div class="amt">${m.fine_so_far ? rs(m.fine_so_far) : ""}${m.unpaid ? `<div class="muted">+ ${rs(m.unpaid)} unpaid</div>` : ""}</div>
+      <details><summary>Reminder message</summary><p>${esc(m.message)}</p><button type="button" class="ghost" data-copy="${esc(m.message)}">Copy message</button></details></div>`).join("")}</div>`).join("") || '<p class="muted">No overdue books on this date.</p>';
+  $("soonT").innerHTML = "<thead><tr><th>Book</th><th>Member</th><th>Due</th></tr></thead><tbody>" + (soon.map(x => `<tr><td>${esc(x.title)} <span class="muted">${esc(x.acc)}</span></td><td>${esc(x.name)} <span class="muted">${esc(x.grp)}</span></td><td>${x.days_left == 0 ? "today" : fmt(x.due)}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">Nothing due soon.</td></tr>') + "</tbody>";
+  const owing = v.members.filter(m => m.balance > 0).sort((a,b) => b.balance - a.balance);
+  $("owedT").innerHTML = "<thead><tr><th>Member</th><th>Class</th><th class='r'>Owes</th></tr></thead><tbody>" + (owing.map(m => `<tr><td>${esc(m.name)} <span class="muted">${esc(m.id)}</span></td><td>${esc(m.grp)}</td><td class="r owed">${rs(m.balance)}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">No unpaid fines.</td></tr>') + "</tbody>";
+  renderBooks(); renderCard(); renderRules();
+}
+
+function renderBooks() {
+  const q = $("q").value.trim().toLowerCase();
+  const rows = view.books.filter(b => !q || `${b.acc} ${b.title} ${b.author}`.toLowerCase().includes(q));
+  $("booksT").innerHTML = "<thead><tr><th>Acc</th><th>Title</th><th>Author</th><th>Where</th></tr></thead><tbody>" + rows.map(b => `<tr><td>${esc(b.acc)}</td><td>${esc(b.title)}</td><td>${esc(b.author)}</td><td>${b.where.startsWith("on shelf") ? "on shelf" : `<span class="${b.status === "lost" ? "owed" : ""}">${esc(b.where)}</span>`}</td></tr>`).join("") + "</tbody>";
+}
+
+function renderCard() {
+  const id = $("mid").value.trim(), m = view.members.find(x => x.id.toLowerCase() === id.toLowerCase());
+  if (!m) { $("cardBody").innerHTML = id ? `<span class="owed">No member with ID ${esc(id)}.</span>` : "Type a member ID to see their books, due dates and dues."; return; }
+  const r = view.policy.rules[m.type] || {}, out = view.on_loan.filter(x => x.member_id === m.id);
+  $("cardBody").innerHTML = `<p style="margin:0 0 8px"><b style="font-size:18px">${esc(m.name)}</b> <span class="muted">${esc(m.type)}, ${esc(m.grp || "no group")}</span><br>
+    <span class="muted">${out.length} of ${r.max_books} books · ${r.loan_days} days each · ${rs(r.fine_per_day)}/day late</span>${m.balance ? ` · <span class="owed">owes ${rs(m.balance)}</span>` : ""}</p>
+    <div class="stamps">${out.map(x => `<div class="${x.days_left < 0 ? "late" : ""}"><b>${fmt(x.due)}</b><br>${esc(x.title)}<br><span>${x.days_left < 0 ? x.late_days + " days late" + (x.fine_so_far ? ", " + rs(x.fine_so_far) : "") : x.days_left == 0 ? "due today" : "in " + x.days_left + " days"}</span></div>`).join("") || '<span class="muted">No books out.</span>'}</div>`;
+}
+
+function renderRules() {
+  const p = view.policy;
+  if (document.activeElement && $("ruleForm").contains(document.activeElement)) return;
+  $("rName").value = p.name; $("rGrace").value = p.grace_days; $("rCap").value = p.fine_cap; $("rBlock").value = p.block_at_balance;
+  $("rClosed").value = p.closed_weekdays.join(", "); $("rHol").value = p.holidays.join(", ");
+  $("ruleRows").innerHTML = Object.entries(p.rules).map(([t, r]) => `<div class="row" style="margin-top:10px"><div style="flex:0 0 90px;align-self:end;padding-bottom:10px"><b>${esc(t)}</b></div>
+    <div><label for="r_${esc(t)}_loan_days">Loan days</label><input type="number" min="1" id="r_${esc(t)}_loan_days" value="${r.loan_days}"></div>
+    <div><label for="r_${esc(t)}_max_books">Max books</label><input type="number" min="1" id="r_${esc(t)}_max_books" value="${r.max_books}"></div>
+    <div><label for="r_${esc(t)}_fine_per_day">Fine/day</label><input type="number" min="0" step="0.5" id="r_${esc(t)}_fine_per_day" value="${r.fine_per_day}"></div>
+    <div><label for="r_${esc(t)}_max_renewals">Renewals</label><input type="number" min="0" id="r_${esc(t)}_max_renewals" value="${r.max_renewals}"></div></div>`).join("");
+  $("nmType").innerHTML = Object.keys(p.rules).map(t => `<option>${esc(t)}</option>`).join("");
+}
+
+function ready() { if (web) return true; say("The Python engine is still loading; try again in a moment."); return false; }
+function apply(json, keepMsg) {
+  const r = JSON.parse(json);
+  if (r.error) { say(r.error); return false; }
+  view = r; save(); render();
+  if (r.message) say(r.message, true); else if (!keepMsg) say("", true);
+  return true;
+}
+function act(action, args) { if (!ready()) return false; return apply(web.act(view.state, action, JSON.stringify(args), view.today)); }
+
+$("deskForm").addEventListener("submit", e => { e.preventDefault(); act("issue", {member: $("mid").value.trim(), acc: $("acc").value.trim()}) && ($("acc").value = ""); });
+$("bReturn").addEventListener("click", () => act("return", {acc: $("acc").value.trim()}) && ($("acc").value = ""));
+$("bRenew").addEventListener("click", () => act("renew", {acc: $("acc").value.trim()}));
+$("bLost").addEventListener("click", () => {
+  if (!pendingLost) { pendingLost = true; $("bLost").textContent = "Confirm: charge price + fine"; $("bLost").className = "warn"; return; }
+  pendingLost = false; $("bLost").textContent = "Mark lost…"; $("bLost").className = "ghost";
+  act("lost", {acc: $("acc").value.trim()});
+});
+$("mid").addEventListener("input", renderCard);
+$("q").addEventListener("input", renderBooks);
+$("today").addEventListener("change", () => { const d = $("today").value; if (!d) return; if (!web) { say("The Python engine is still loading; the date will apply once it is ready."); return; } apply(web.view(view.state, d), true); });
+$("payForm").addEventListener("submit", e => { e.preventDefault(); act("pay", {member: $("payMid").value.trim(), amount: $("payAmt").value}) && ($("payAmt").value = ""); });
+$("bWaive").addEventListener("click", () => act("pay", {member: $("payMid").value.trim(), amount: $("payAmt").value, waive: true}) && ($("payAmt").value = ""));
+$("ruleForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const set = {name: $("rName").value, grace_days: $("rGrace").value, fine_cap: $("rCap").value, block_at_balance: $("rBlock").value, closed_weekdays: $("rClosed").value, holidays: $("rHol").value};
+  for (const t of Object.keys(view.policy.rules)) for (const k of ["loan_days","max_books","fine_per_day","max_renewals"]) set[`${t}.${k}`] = $(`r_${t}_${k}`).value;
+  document.activeElement.blur(); act("policy", {set});
+});
+$("addMember").addEventListener("submit", e => { e.preventDefault(); if (act("add_member", {id: $("nmId").value, name: $("nmName").value, type: $("nmType").value, grp: $("nmGrp").value, phone: $("nmPhone").value})) e.target.reset(); });
+$("addBook").addEventListener("submit", e => { e.preventDefault(); if (act("add_book", {acc: $("nbAcc").value, title: $("nbTitle").value, author: $("nbAuthor").value, price: $("nbPrice").value})) e.target.reset(); });
+$("impFile").addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return; act("import", {kind: $("impKind").value, text: await f.text()}); e.target.value = ""; });
+$("bSample").addEventListener("click", () => { if (ready() && apply(web.seed(SAMPLE_CSV.books, SAMPLE_CSV.members, SAMPLE_CSV.loans, "2026-12-15"))) say("Sample library reloaded (dated 15 Dec 2026).", true); });
+$("bEmpty").addEventListener("click", () => {
+  if (!pendingEmpty) { pendingEmpty = true; $("bEmpty").textContent = "Confirm: erase this library"; return; }
+  pendingEmpty = false; $("bEmpty").textContent = "Start an empty library…";
+  if (ready() && apply(web.view(JSON.stringify({policy: null, books: [], members: [], loans: [], entries: []}), localToday()))) say("Empty library started for today. Add members and books, or import CSVs.", true);
+});
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; } catch (err) { b.textContent = "Select the text above to copy"; }
+});
+
+const saved = load();
+if (saved) { view = saved; $("status").textContent = "Your saved library. Loading the Python engine…"; }
+render();
+
+(async () => {
+  try {
+    if (typeof loadPyodide !== "function") throw new Error("Pyodide script did not load");
+    const py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/"});
+    py.FS.mkdirTree("/home/pyodide/libtrack");
+    for (const m of ["__init__.py", "policy.py", "store.py", "library.py", "report.py", "web.py"]) {
+      const res = await fetch("libtrack/" + m);
+      if (!res.ok) throw new Error("could not fetch libtrack/" + m);
+      py.FS.writeFile("/home/pyodide/libtrack/" + m, await res.text());
+    }
+    py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+    web = py.pyimport("libtrack.web");
+    apply(web.view(view.state, view.today), true);
+    $("status").textContent = (saved ? "Your library, saved in this browser." : "Sample library (made-up school, dated 15 Dec 2026). Change the date, or start your own below.") + " Engine ready.";
+  } catch (err) {
+    $("status").textContent = "Could not load the Python engine (" + err.message + "). Showing the saved view read-only.";
+  }
+})();
+}
+</script>
+</body>
+</html>
