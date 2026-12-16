@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Photo metadata scrubber</title>
+<meta name="claude:search" content="A photo privacy checker and metadata scrubber. Drop JPEG, PNG or WebP photos to see the GPS location, camera serial number, capture time and comments hidden inside them, then download clean copies with the pixels untouched. Works entirely in the browser via WebAssembly; also known as an EXIF remover or location stripper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--grey:light-dark(#56606b,#a4adb7);--rule:light-dark(#e2e6ea,#28303a);--panel:light-dark(#f4f6f8,#171d23);--slab:#ffd84a;--red:light-dark(#c8102e,#ff6b7d);--ok:light-dark(#0b7a4b,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,50px)/1.05 Manrope,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+h2{font:800 24px/1.2 Manrope,sans-serif;margin:0 0 12px}
+p{max-width:68ch;margin:0 0 12px}
+.lede{color:var(--grey);font-size:17px}
+.top{display:grid;gap:24px 48px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,6fr) minmax(0,5fr);align-items:end}}
+.key{background:var(--slab);color:#101418;padding:18px 20px;border-radius:4px}
+.key b{display:block;font:800 clamp(40px,6vw,64px)/1 Manrope,sans-serif}
+.key span{font-weight:600}
+.drop{margin-top:20px;border:2px dashed var(--rule);border-radius:10px;padding:18px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.drop.over{border-color:var(--ink);background:var(--panel)}
+button,.btn{font:700 15px/1 Manrope,sans-serif;padding:12px 16px;min-height:44px;border-radius:8px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none;position:relative}
+.btn.ghost,button.ghost{background:transparent;color:var(--ink)}
+.btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+button:focus-visible,.btn:focus-within,a:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+label.opt{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+label.opt input{width:20px;height:20px}
+.status{font-size:14px;color:var(--grey)}
+.err{color:var(--red);font-weight:700}
+.files{display:grid;gap:0;border-top:3px solid var(--ink)}
+.file{display:grid;gap:12px 28px;grid-template-columns:minmax(0,1fr);padding:22px 0;border-bottom:1px solid var(--rule)}
+@media(min-width:760px){.file{grid-template-columns:150px minmax(0,1fr) minmax(0,1fr)}}
+.file img{width:150px;max-width:100%;height:auto;border-radius:6px;background:var(--panel);display:block}
+.name{font-weight:800;font-size:18px;overflow-wrap:anywhere;margin:0 0 4px}
+.tag{display:inline-block;font-size:13px;font-weight:800;padding:3px 9px;border-radius:99px;margin-bottom:8px}
+.tag.location{background:var(--red);color:#fff}.tag.identifying{background:var(--slab);color:#101418}.tag.clean{background:var(--ok);color:#fff}
+ul{margin:0;padding:0;list-style:none}
+li{padding:3px 0;font-size:15px;overflow-wrap:anywhere}
+li.loc{color:var(--red);font-weight:700}
+li .l{color:var(--grey)}
+.removed li{display:flex;justify-content:space-between;gap:12px}
+.removed li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--grey)}
+.sub{font-size:13px;font-weight:700;color:var(--grey);margin:0 0 4px}
+.after{margin-top:10px;font-size:15px;font-weight:700;color:var(--ok)}
+.actions{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+.how{background:var(--panel);border-top:1px solid var(--rule)}
+.cols{display:grid;gap:24px 48px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+pre{overflow-x:auto;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:14px;font-size:14px}
+a{color:inherit}
+.note{font-size:13px;color:var(--grey)}
+</style>
+</head>
+<body>
+<header class="band"><div class="in top">
+  <div>
+    <h1>What do your photos give away?</h1>
+    <p class="lede">Phones write the exact spot a photo was taken, the camera's serial number and the time into every picture. Drop photos here to see it, then download copies with all of it removed. Pixels are copied byte for byte, nothing is uploaded.</p>
+    <div class="drop" id="drop">
+      <label class="btn">Choose photos<input id="pick" type="file" accept="image/jpeg,image/png,image/webp,.heic" multiple></label>
+      <label class="opt"><input id="keepOrient" type="checkbox" checked> Keep rotation</label>
+      <label class="opt"><input id="keepIcc" type="checkbox" checked> Keep colour profile</label>
+      <span class="status" id="status">Loading the scrubber…</span>
+    </div>
+  </div>
+  <div class="key" id="key"><b>3 of 3</b><span>sample photos reveal where they were taken</span></div>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="in">
+  <p class="note" id="which">Showing three sample photos with made-up metadata. Drop your own to check them.</p>
+  <div class="files" id="files"></div>
+</div></main>
+
+<section class="band how"><div class="in cols">
+  <div>
+    <h2>How it works</h2>
+    <p>The file is copied block by block. Image data, quantisation tables and colour profiles pass through untouched; EXIF (GPS, camera, serials, thumbnail), XMP, IPTC, comments, PNG text chunks and anything hidden after the end of the image (such as a motion-photo video) are left out. The result is read back to prove nothing is left.</p>
+    <p>Rotation is kept by rewriting a tiny EXIF block with only the orientation flag, so portrait shots don't turn sideways.</p>
+  </div>
+  <div>
+    <h2>Whole folders, from the command line</h2>
+<pre>cargo build --release
+./target/release/exifscrub check ~/Pictures/trip
+./target/release/exifscrub clean ~/Pictures/trip --out ~/trip-clean</pre>
+    <p class="note">The same Rust code runs here as WebAssembly. HEIC is not supported yet. <a href="https://github.com/shishirashree/daily-builds/tree/main/012-exif-scrubber">Source and README</a></p>
+  </div>
+</div></section>
+
+<script src="web/sample.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const SAMPLES = ['chat-image.webp', 'edited-screenshot.png', 'phone-photo.jpg'];
+let wasm = null, items = [], usingSamples = true;
+
+function findingsList(f) {
+  const out = [];
+  if (f.gps) {
+    const g = f.gps, alt = g.altitude == null ? '' : `, ${Math.round(g.altitude)} m up`;
+    out.push(`<li class="loc">Location ${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}${alt} · <a href="https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}&zoom=17">see on map</a></li>`);
+  }
+  if (f.xmpLocation) out.push('<li class="loc">Location also stored in XMP</li>');
+  for (const [l, v] of f.fields) out.push(`<li><span class="l">${esc(l)}:</span> ${esc(v)}</li>`);
+  for (const c of f.comments) out.push(`<li><span class="l">Text:</span> ${esc(c)}</li>`);
+  if (f.thumbnailBytes) out.push(`<li>Hidden thumbnail, ${kb(f.thumbnailBytes)}: an unedited copy of the photo</li>`);
+  if (f.makerNoteBytes) out.push(`<li>Maker notes, ${kb(f.makerNoteBytes)}: vendor data, often with serials</li>`);
+  if (f.xmp && !f.xmpLocation) out.push('<li>XMP metadata (edit history, tags)</li>');
+  if (f.iptc) out.push('<li>IPTC captions and keywords</li>');
+  for (const p of f.problems) out.push(`<li><span class="l">Unreadable block (removed):</span> ${esc(p)}</li>`);
+  return out.length ? out.join('') : '<li>Nothing identifying found.</li>';
+}
+
+const RISK = {location: 'Reveals location', identifying: 'Identifying data', clean: 'Already clean'};
+
+function render() {
+  $('files').innerHTML = items.map((it, i) => {
+    if (it.error) return `<article class="file"><div></div><div><p class="name">${esc(it.name)}</p><p class="err">${esc(it.error)}</p></div><div></div></article>`;
+    const r = it.report, saved = r.bytesBefore - r.bytesAfter;
+    const removed = r.removed.map(x => `<li><span>${esc(x.what)}</span><span>${kb(x.bytes)}</span></li>`).join('') || '<li><span>Nothing to remove</span><span></span></li>';
+    const kept = r.kept.length ? `<p class="note">Kept: ${r.kept.map(esc).join('; ')}</p>` : '';
+    const dl = it.url ? `<a class="btn" href="${it.url}" download="${esc(it.cleanName)}">Download clean copy</a>` : '';
+    return `<article class="file">
+      <img src="${it.preview}" alt="${esc(it.name)}" loading="lazy">
+      <div><p class="name">${esc(it.name)}</p><span class="tag ${r.before.risk}">${RISK[r.before.risk]}</span><ul>${findingsList(r.before)}</ul></div>
+      <div><p class="sub">Removed from the clean copy (${r.format}, ${kb(r.bytesBefore)} → ${kb(r.bytesAfter)})</p><ul class="removed">${removed}</ul>${kept}
+        <p class="after">${r.after.risk === 'clean' ? '✓ Read back: no location or identifying data left' : 'Check failed'}</p>
+        <div class="actions">${dl}</div></div>
+    </article>`;
+  }).join('');
+  const ok = items.filter(i => i.report), loc = ok.filter(i => i.report.before.risk === 'location').length;
+  const noun = usingSamples ? 'sample photos' : ok.length === 1 ? 'photo' : 'photos';
+  $('key').innerHTML = ok.length
+    ? `<b>${loc} of ${ok.length}</b><span>${esc(noun)} ${loc === 1 && !usingSamples && ok.length === 1 ? 'reveals' : 'reveal'} where ${ok.length === 1 ? 'it was' : 'they were'} taken${saved(ok)}</span>`
+    : '<b>0</b><span>photos could be read</span>';
+  $('which').textContent = usingSamples ? 'Showing three sample photos with made-up metadata. Drop your own to check them.' : `Your ${ok.length === 1 ? 'photo' : 'photos'}, checked on this device. Nothing was uploaded.`;
+}
+const saved = ok => { const n = ok.reduce((s, i) => s + i.report.bytesBefore - i.report.bytesAfter, 0); return n ? ` · ${kb(n)} of metadata removed` : ''; };
+
+function scrubBytes(bytes) {
+  const flags = ($('keepOrient').checked ? 0 : 1) | ($('keepIcc').checked ? 0 : 2);
+  const e = wasm.exports, p = e.alloc(bytes.length);
+  new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
+  const r = e.scrub_image(p, bytes.length, flags);
+  const head = new DataView(e.memory.buffer, r, 8), total = head.getUint32(0, true), jlen = head.getUint32(4, true);
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, r + 8, jlen)));
+  const img = new Uint8Array(e.memory.buffer, r + 8 + jlen, total - 8 - jlen).slice();
+  e.dealloc(r, total);
+  return {json, img};
+}
+
+const MIME = {JPEG: 'image/jpeg', PNG: 'image/png', WebP: 'image/webp'};
+function cleanName(n) { const d = n.lastIndexOf('.'); return d > 0 ? n.slice(0, d) + '-clean' + n.slice(d) : n + '-clean'; }
+
+async function process(list) {
+  for (const it of items) if (it.url) URL.revokeObjectURL(it.url);
+  const out = [];
+  for (const {name, bytes} of list) {
+    try {
+      const {json, img} = scrubBytes(bytes);
+      if (json.error) { out.push({name, error: json.error}); continue; }
+      const url = URL.createObjectURL(new Blob([img], {type: MIME[json.format]}));
+      out.push({name, report: json, url, preview: url, cleanName: cleanName(name)});
+    } catch (err) { out.push({name, error: 'Could not process: ' + err.message}); }
+  }
+  items = out;
+  render();
+}
+
+async function handleFiles(files) {
+  if (!files.length) return;
+  if (!wasm) { $('status').textContent = 'The scrubber is still loading, try again in a moment.'; return; }
+  usingSamples = false;
+  const list = await Promise.all([...files].map(async f => ({name: f.name, bytes: new Uint8Array(await f.arrayBuffer())})));
+  lastInput = list;
+  await process(list);
+  $('status').textContent = `${list.length} file${list.length === 1 ? '' : 's'} checked.`;
+}
+let lastInput = null;
+
+// Instant first frame from the CLI's own report for the samples.
+items = (window.SAMPLE_REPORTS || []).map(s => ({name: s.file, report: s.report, preview: 'samples/' + s.file}));
+render();
+
+$('pick').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
+const drop = document.body;
+drop.addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+drop.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+drop.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); handleFiles(e.dataTransfer.files); });
+for (const id of ['keepOrient', 'keepIcc']) $(id).addEventListener('change', () => lastInput && wasm && process(lastInput));
+
+(async () => {
+  try {
+    const res = await fetch('web/exifscrub.wasm');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    ({instance: wasm} = await WebAssembly.instantiate(await res.arrayBuffer(), {}));
+    $('status').textContent = 'Ready. Files stay on this device.';
+    lastInput = await Promise.all(SAMPLES.map(async n => ({name: n, bytes: new Uint8Array(await (await fetch('samples/' + n)).arrayBuffer())})));
+    await process(lastInput);
+  } catch (err) {
+    $('status').innerHTML = '<span class="err">Could not load the scrubber (' + esc(err.message) + '). The sample report above still shows what it finds.</span>';
+  }
+})();
+}
+</script>
+</body>
+</html>

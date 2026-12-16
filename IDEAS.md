@@ -15,7 +15,7 @@ The backlog of upcoming projects. The daily run builds the top unchecked item, t
 - [x] **Study planner with spaced repetition** (Python) — students cram; generate a revision schedule from syllabus topics and exam date using spaced-repetition intervals. → [009-study-planner](009-study-planner/)
 - [x] **Water/electricity meter reading tracker** (static web app) — households only notice spikes when the bill arrives; log readings, see daily usage trends and get leak/spike alerts. → [010-meter-tracker](010-meter-tracker/)
 - [x] **Library due-date & fine tracker** (Python CLI + SQLite) — small school/community libraries still use registers; track issues, returns, overdue fines and print reminder lists. → [011-library-tracker](011-library-tracker/)
-- [ ] **Photo EXIF privacy scrubber** (Rust CLI) — photos shared online leak GPS location; strip location and device metadata from a whole folder in one command.
+- [x] **Photo EXIF privacy scrubber** (Rust CLI) — photos shared online leak GPS location; strip location and device metadata from a whole folder in one command. → [012-exif-scrubber](012-exif-scrubber/)
 - [ ] **Recipe scaler & shopping list builder** (static web app) — scaling recipes for different headcounts and merging ingredients is tedious; scale servings, convert units, merge into one list.
 - [ ] **Git commit message linter** (Python, pre-commit hook) — messy commit history is hard to read; enforce Conventional Commits with helpful fix suggestions.
 - [ ] **Attendance percentage calculator** (TypeScript web app) — college students need 75% attendance; enter attended/total per subject and see how many classes you can skip or must attend.

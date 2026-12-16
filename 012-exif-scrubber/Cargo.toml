@@ -1,0 +1,24 @@
+[package]
+name = "exifscrub"
+version = "0.1.0"
+edition = "2021"
+description = "Strip GPS location, camera serials and other identifying metadata from JPEG, PNG and WebP photos without re-encoding them"
+license = "MIT"
+
+# No dependencies on purpose: the same core compiles to a ~40 KB WebAssembly
+# module for the browser demo, and auditing a privacy tool should be easy.
+[dependencies]
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "exifscrub"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"
+codegen-units = 1
