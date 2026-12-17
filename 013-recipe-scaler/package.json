@@ -1,0 +1,14 @@
+{
+  "name": "recipe-scaler",
+  "version": "1.0.0",
+  "description": "Scale recipes to any headcount in measurable kitchen units and merge a menu into one aisle-sorted shopping list, minus your pantry, rounded to pack sizes.",
+  "type": "module",
+  "bin": { "recipe-scale": "cli.js" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node cli.js samples/week.txt --people 10 --pantry samples/pantry.txt --packs samples/packs.txt",
+    "start": "node tools/serve.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Recipe scaler</title>
+<meta name="claude:search" content="A recipe scaler and shopping list builder. Paste recipes in plain text, set how many people you are cooking for, and get every amount rewritten in spoons, cups, grams or ounces plus one merged grocery list grouped by shop aisle. Subtracts what is in your pantry and rounds up to the pack sizes your shop sells. Looks like recipe cards beside a paper grocery list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Inter:wght@400;500;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15110f);--ink:light-dark(#1d1612,#f3ece6);--grey:light-dark(#6b5f57,#b0a49b);--rule:light-dark(#eadfd6,#33291f);--panel:light-dark(#fbf6f1,#1e1814);--tomato:light-dark(#d9412b,#a32c1b);--band-ink:#fff;--leaf:light-dark(#2f7d32,#69c26d);--turmeric:light-dark(#f2b01e,#d99a12);--paper:light-dark(#fffdf7,#201b16);--line:light-dark(#dbe7f2,#2a3440);--err:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,32px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.top{background:var(--tomato);color:var(--band-ink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(18px,3vw,32px))}
+.top .in{display:grid;gap:14px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.top .in{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:end}}
+h1{font:700 clamp(34px,4.6vw,52px)/1.05 Rubik,system-ui,sans-serif;margin:0}
+.top p{margin:8px 0 0;max-width:56ch;opacity:.95}
+h2{font:700 24px/1.15 Rubik,system-ui,sans-serif;margin:0}
+h3{font:700 20px/1.2 Rubik,system-ui,sans-serif;margin:0}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.ctl label{font-weight:600}
+.step{display:inline-flex;align-items:center;border:1.5px solid currentColor;border-radius:10px;overflow:hidden}
+.step button{border:0;border-radius:0;min-width:44px;font-size:20px}
+.step input{width:3.2em;text-align:center;border:0;border-inline:1.5px solid currentColor;border-radius:0;background:transparent;color:inherit;font:700 20px/1 Rubik,sans-serif;min-height:44px;-moz-appearance:textfield}
+.step input::-webkit-inner-spin-button{display:none}
+.seg{display:inline-flex;border:1.5px solid currentColor;border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--band-ink);color:var(--tomato)}
+.chk{display:inline-flex;gap:8px;align-items:center;font-weight:500;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--leaf)}
+.top .chk input{accent-color:#fff}
+button,.btn{font:600 15px/1 Inter,sans-serif;padding:10px 14px;min-height:44px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.small{min-height:36px;padding:6px 10px;font-size:14px}
+:focus-visible{outline:3px solid var(--turmeric);outline-offset:2px}
+.work{display:grid;gap:28px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.work{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start}.list{position:sticky;top:16px}}
+.cards{display:grid;gap:20px}
+.card{border:1px solid var(--rule);border-radius:12px;background:var(--panel);padding:16px clamp(14px,2vw,22px)}
+.card header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.card .step{color:var(--ink);font-size:15px}
+.card .step input{font-size:18px}
+.serve{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--grey);font-size:15px}
+.x{font:700 15px/1 Rubik,sans-serif;background:var(--turmeric);color:#1d1612;border-radius:20px;padding:4px 10px}
+.ing{list-style:none;margin:0;padding:0;columns:2 17em;column-gap:28px}
+.ing li{break-inside:avoid;padding:6px 0;border-bottom:1px dashed var(--rule)}
+.ing b{font-weight:700;color:var(--tomato)}
+.ing small,.muted{color:var(--grey);font-size:13px;display:block}
+.ing .same b{color:var(--grey);font-weight:500}
+.notes{margin:10px 0 0;padding:0;list-style:none;font-size:14px;color:var(--grey)}
+.notes li::before{content:"→ ";color:var(--tomato);font-weight:700}
+.err{color:var(--err);font-weight:600;font-size:14px;margin:6px 0 0}
+.paper{background:var(--paper);border-radius:4px;box-shadow:0 1px 0 var(--rule),0 10px 30px -12px color-mix(in srgb,var(--ink) 35%,transparent);padding:18px clamp(14px,2vw,22px) 22px;background-image:repeating-linear-gradient(transparent 0 35px,var(--line) 35px 36px);background-position:0 54px;border-top:6px solid var(--leaf)}
+.paper header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.paper h2{font:600 34px/1 Caveat,Rubik,cursive;color:var(--leaf)}
+.aisle{font:700 13px/1 Inter,sans-serif;color:var(--tomato);margin:16px 0 4px}
+.items{list-style:none;margin:0;padding:0}
+.items li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;padding:6px 0;align-items:start}
+.items input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--leaf)}
+.items label{cursor:pointer}
+.items .amt{font-weight:600;white-space:nowrap}
+.items .buy{display:inline-block;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--leaf) 14%,transparent);color:var(--leaf);border-radius:6px;padding:1px 7px;margin-left:4px}
+.items li.done .nm,.items li.done .amt{text-decoration:line-through;color:var(--grey)}
+.have{font-size:14px;color:var(--grey);margin-top:14px}
+.editor textarea,.side textarea{width:100%;font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;border:1.5px solid var(--rule);border-radius:10px;padding:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.side{display:grid;gap:12px;margin-top:20px}
+details{border:1px solid var(--rule);border-radius:10px;padding:10px 14px;background:var(--panel)}
+summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.status{font-size:14px;color:var(--leaf);min-height:1.4em}
+.banner{background:color-mix(in srgb,var(--err) 12%,var(--bg));color:var(--err);border-radius:10px;padding:10px 14px;font-weight:600}
+footer{color:var(--grey);font-size:14px;border-top:1px solid var(--rule)}
+footer a{color:inherit}
+@media print{.top,.editor,.side,.cards,footer,button{display:none!important}.work{display:block}.paper{box-shadow:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="in">
+    <div>
+      <h1>Recipe scaler</h1>
+      <p>Scale any recipe to the people you're feeding, in spoons, cups or grams you can actually measure, and get one shopping list for the whole menu.</p>
+    </div>
+    <div class="ctl">
+      <label for="people">Cooking for</label>
+      <span class="step"><button type="button" id="peopleDown" aria-label="Fewer people">−</button><input id="people" type="number" inputmode="decimal" min="1" step="1" value="10"><button type="button" id="peopleUp" aria-label="More people">+</button></span>
+      <span class="seg" role="group" aria-label="Units">
+        <button type="button" data-units="original" aria-pressed="true">As written</button>
+        <button type="button" data-units="metric" aria-pressed="false">Metric</button>
+        <button type="button" data-units="us" aria-pressed="false">US</button>
+      </span>
+      <label class="chk"><input type="checkbox" id="gentle"> Go easy on spices</label>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="in work">
+    <section aria-label="Scaled recipes">
+      <div id="banner" class="banner" hidden></div>
+      <div id="cards" class="cards"></div>
+      <div class="editor" id="editor" style="margin-top:28px">
+        <h2><label for="recipes">Your recipes</label></h2>
+        <p class="muted" style="font-size:14px;margin:4px 0 10px">One recipe per <code># Title</code>, a <code>Serves 4</code> line, then ingredients one per line (<code>1½ cups rice</code>, <code>Paneer - 200 gm</code>, <code>Salt to taste</code>). Anything after <code>Method:</code> is ignored. Sample recipes are loaded.</p>
+        <textarea id="recipes" rows="16" spellcheck="false"></textarea>
+        <div class="row"><button type="button" class="small" id="reset">Load the sample again</button><button type="button" class="small" id="clear">Clear</button><span class="status" id="saved"></span></div>
+      </div>
+    </section>
+
+    <aside class="list" aria-label="Shopping list">
+      <div class="paper">
+        <header>
+          <h2>Shopping list</h2>
+          <span class="row" style="margin:0"><button type="button" class="small" id="copy">Copy list</button><button type="button" class="small" id="untick">Untick all</button></span>
+        </header>
+        <div class="muted" id="summary"></div>
+        <div class="status" id="copied" role="status"></div>
+        <div id="list"></div>
+      </div>
+      <div class="side">
+        <details id="pantryBox">
+          <summary>Already in the kitchen</summary>
+          <p class="muted" style="font-size:14px;margin:4px 0 8px">One per line. A name alone (<code>salt</code>) means plenty; with an amount (<code>rice 2 kg</code>) it is subtracted.</p>
+          <textarea id="pantry" rows="7" spellcheck="false" aria-label="Pantry"></textarea>
+        </details>
+        <details id="packBox">
+          <summary>Pack sizes at your shop</summary>
+          <p class="muted" style="font-size:14px;margin:4px 0 8px">One per line, like <code>milk 500 ml</code> or <code>eggs 6</code>. The list then says how many packs to buy.</p>
+          <textarea id="packs" rows="7" spellcheck="false" aria-label="Pack sizes"></textarea>
+        </details>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer class="band"><div class="in">Runs entirely in your browser; recipes are kept only on this device. Conversions use 1 cup = 240 ml, 1 tbsp = 15 ml and typical cup weights per ingredient, so amounts marked ≈ are estimates. <a href="https://github.com/shishirashree/daily-builds/tree/main/013-recipe-scaler">Source and CLI</a></div></footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

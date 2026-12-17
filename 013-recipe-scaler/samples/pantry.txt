@@ -1,0 +1,9 @@
+// Sample pantry: what is already in the kitchen. No amount = "have plenty".
+salt
+turmeric
+jeera
+red chilli powder
+garam masala
+sugar
+basmati rice 500 g
+ghee 2 tbsp

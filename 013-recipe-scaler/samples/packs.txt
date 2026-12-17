@@ -1,0 +1,8 @@
+// Sample pack sizes: how these are sold at the local shop.
+milk 500 ml
+butter 100 g
+paneer 200 g
+cream 200 ml
+toor dal 500 g
+maida 500 g
+eggs 6
