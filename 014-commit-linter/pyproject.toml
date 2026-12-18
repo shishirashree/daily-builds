@@ -1,0 +1,16 @@
+[project]
+name = "cclint"
+version = "1.0.0"
+description = "Conventional Commits linter and commit-msg hook that explains every problem and suggests a fix"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+cclint = "cclint.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["cclint"]

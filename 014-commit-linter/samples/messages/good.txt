@@ -1,0 +1,9 @@
+feat(checkout)!: charge the saved card only after stock is reserved
+
+Payments were captured before the warehouse confirmed stock, so a
+sell-out meant a refund and an angry email. Reserve first, then charge;
+release the reservation if the charge fails.
+
+BREAKING CHANGE: POST /orders now returns 202 with a reservation id
+instead of 201 with an order id.
+Refs: #318

@@ -1,0 +1,14 @@
+* 4c1d9e2 (HEAD -> main) feat(cart): show delivery date before checkout
+* a7f3b10 Fixed tests
+* 19be0c4 fix(api): retry payment webhook on 503
+* 0d2e8f7 Merge branch 'feature/coupons'
+|\
+| * c3a9d51 Feature - Added coupon codes
+| * 7e6b2a8 wip
+|/
+* 5b8c4f1 docs: explain how to run the seed script
+* e2d07c6 Update README.md
+* 8a1f3d9 chore(deps): bump django to 5.1.4
+* 6f4e2b7 refactor: Extract price formatting into utils.
+* 2c9d8e1 fixup! fix(api): retry payment webhook on 503
+* 91a0b3c perf(search): cache category counts for 60s

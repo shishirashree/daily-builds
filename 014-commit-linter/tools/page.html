@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Commit message linter</title>
+<meta name="claude:search" content="A commit message checker for the Conventional Commits format. Paste a git commit message to see each problem marked on its line with an explanation and a suggested corrected message, or paste git log --oneline output for a history grade. Like commitlint, as a proofreading sheet with red and blue margin notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* Scientific plate: white, ink, carmine for errors, prussian for warnings and fixes */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--red:light-dark(#c1121f,#ff6b74);--blue:light-dark(#0b4f8a,#7fb6ee);--grey:light-dark(#5c6270,#a0a6b3);--rule:light-dark(#e2e4ea,#262b35);--panel:light-dark(#f5f6f8,#161a21);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1300px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--ink)}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:700;margin:0;letter-spacing:-.01em}
+.lede{color:var(--grey);margin:8px 0 0;max-width:62ch}
+.status{font-size:14px;color:var(--grey)}
+.status b{color:var(--ink)}
+.tabs{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.tabs button{font:600 15px Literata,Georgia,serif;min-height:44px;padding:8px 16px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.grid{display:grid;gap:36px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+h2{font-size:21px;margin:0 0 10px;font-weight:600}
+.verdict{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.big{font-size:clamp(38px,6vw,60px);font-weight:700;line-height:1}
+.big.bad{color:var(--red)}.big.good{color:var(--blue)}
+.sheet{border:1px solid var(--rule);background:var(--panel);overflow-x:auto}
+.ln{display:grid;grid-template-columns:3em minmax(0,1fr);font:14px/1.6 var(--mono)}
+.ln .no{color:var(--grey);text-align:right;padding-right:10px;user-select:none}
+.ln .tx{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:12px}
+.ln.err .tx{text-decoration:underline wavy var(--red);text-underline-offset:4px}
+.ln.warn .tx{text-decoration:underline wavy var(--blue);text-underline-offset:4px}
+.note{grid-column:2;font:14px/1.45 Literata,Georgia,serif;padding:2px 12px 8px 12px;border-left:3px solid var(--red);margin:2px 0 6px}
+.note.w{border-color:var(--blue)}
+.note b{color:var(--red)}.note.w b{color:var(--blue)}
+.note .r{color:var(--grey);font:12.5px var(--mono)}
+.note .h{color:var(--grey)}
+.fix{margin-top:22px}
+.fix pre{font:14px/1.6 var(--mono);background:var(--bg);border:2px solid var(--blue);padding:12px 14px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.fix ul{margin:8px 0 0;padding-left:20px;color:var(--grey);font-size:15px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btns button{font:600 15px Literata,Georgia,serif;min-height:44px;padding:8px 14px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.btns button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+label{display:block;font-weight:600;margin:0 0 6px}
+textarea{width:100%;min-height:260px;font:15px/1.5 var(--mono);padding:12px;border:1px solid var(--grey);background:var(--bg);color:var(--ink);resize:vertical}
+.small{font-size:14px;color:var(--grey)}
+.error{margin-top:12px;padding:10px 14px;border-left:4px solid var(--red);color:var(--red);font-weight:600;background:var(--panel)}
+.skip{padding:14px;color:var(--grey)}
+.hist{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.hist li{display:grid;grid-template-columns:1.4em 5.5em minmax(0,1fr);gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.hist .m{font-weight:700}.hist .m.x{color:var(--red)}.hist .m.ok{color:var(--blue)}.hist .m.s{color:var(--grey)}
+.hist code{font:13.5px var(--mono);color:var(--grey)}
+.hist .hd{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere}
+.hist .why{grid-column:3;font-size:14px;color:var(--grey)}
+.hist .sug{grid-column:3;font:13.5px var(--mono);color:var(--blue);overflow-wrap:anywhere}
+.bars{margin-top:20px}
+.bar{display:grid;grid-template-columns:minmax(6em,12em) minmax(0,1fr) 2.5em;gap:10px;align-items:center;font-size:14px;padding:3px 0}
+.bar span:first-child{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
+.track{height:12px;background:var(--rule)}
+.fill{height:100%;background:var(--red)}
+.bar.t .fill{background:var(--blue)}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.ref td,.ref th{padding:5px 8px;border-bottom:1px solid var(--rule);text-align:left;font-size:14px;vertical-align:top}
+.ref code{font-family:var(--mono);font-size:13px}
+.scroll{overflow-x:auto}
+footer{color:var(--grey);font-size:14px;border-top:1px solid var(--rule)}
+footer a{color:var(--ink)}
+code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="band" style="padding-bottom:0">
+  <header>
+    <div>
+      <h1>Commit message linter</h1>
+      <p class="lede">Checks a commit message against Conventional Commits, explains each problem on the line where it is, and writes the corrected message for you. The same Python as the git hook, running in your browser.</p>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-one" aria-selected="true" aria-controls="view-one">One message</button>
+        <button role="tab" id="tab-log" aria-selected="false" aria-controls="view-log">Grade a git log</button>
+      </div>
+    </div>
+    <div class="status" id="status" role="status">Loading the Python engine…</div>
+  </header>
+</div>
+
+<main>
+<section class="band grid" id="view-one" role="tabpanel" aria-labelledby="tab-one">
+  <div>
+    <div class="verdict"><span class="big" id="verdict">–</span><span id="counts"></span></div>
+    <div class="sheet" id="sheet" aria-label="Message with problems marked"></div>
+    <div class="fix" id="fixbox" hidden>
+      <h2>Suggested message</h2>
+      <pre id="fixed"></pre>
+      <ul id="changes"></ul>
+      <div class="btns"><button class="primary" id="apply">Use this message</button><button id="copyfix">Copy</button></div>
+    </div>
+  </div>
+  <div>
+    <label for="msg">Commit message (lines starting with # are ignored, like git does)</label>
+    <textarea id="msg" spellcheck="false"></textarea>
+    <div id="err1" class="error" hidden></div>
+    <div class="btns">
+      <button id="s-bad">Sample: everything wrong</button>
+      <button id="s-plain">Sample: plain English</button>
+      <button id="s-good">Sample: good</button>
+    </div>
+    <p class="small">The format: <code>type(scope)!: subject</code>, a blank line, an optional body, then footers such as <code>BREAKING CHANGE: …</code> or <code>Refs: #12</code>. Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.</p>
+  </div>
+</section>
+
+<section class="band grid" id="view-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+  <div>
+    <div class="verdict"><span class="big" id="grade">–</span><span id="gsum"></span></div>
+    <ol class="hist" id="hist"></ol>
+  </div>
+  <div>
+    <label for="log">Paste the output of <code>git log --oneline -n 30</code></label>
+    <textarea id="log" spellcheck="false"></textarea>
+    <div id="err2" class="error" hidden></div>
+    <p class="small">The sample is a made-up shop project. Headers only: for bodies and footers too, run <code>cclint range origin/main..HEAD</code> in the repo.</p>
+    <div class="bars" id="bars"></div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Use it on every commit</h2>
+  <div class="scroll"><table class="ref">
+    <tr><th>Do this</th><th>To get</th></tr>
+    <tr><td><code>python -m cclint install</code></td><td>a commit-msg hook in this repo: bad messages are rejected with this report (add <code>--fix</code> to auto-correct)</td></tr>
+    <tr><td><code>python -m cclint range origin/main..HEAD --format github</code></td><td>a CI step that annotates every bad commit on the pull request</td></tr>
+    <tr><td><code>ignore = ["subject-case"]</code> in <code>.cclint.toml</code></td><td>rules switched off, plus your own types, scopes and limits</td></tr>
+  </table></div>
+</section>
+</main>
+
+<footer class="band">Day 014 of <a href="https://github.com/shishirashree/daily-builds">Daily Build</a>. Python standard library only, loaded here with Pyodide; nothing you paste leaves the page. <a href="https://github.com/shishirashree/daily-builds/tree/main/014-commit-linter">Source and README</a>.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/pyodide@0.26.4/pyodide.js"></script>
+<script>
+{
+const SAMPLES = __SAMPLES__;
+const SAMPLE_CHECK = __CHECK__;
+const SAMPLE_LOG = __LOG__;
+const MODULES = ["__init__.py","config.py","parse.py","words.py","lint.py","fix.py","history.py","web.py"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let api = null, timer = null, lastFix = null;
+
+function renderCheck(d) {
+  const e1 = $("err1");
+  if (d.error) { e1.textContent = d.error; e1.hidden = false; return; }
+  e1.hidden = true;
+  const v = $("verdict");
+  if (d.skipped) { v.textContent = "Skipped"; v.className = "big"; $("counts").textContent = d.skipped; }
+  else if (!d.issues.length) { v.textContent = "Clean"; v.className = "big good"; $("counts").textContent = "follows Conventional Commits" + (d.breaking ? ", marked as a breaking change" : ""); }
+  else {
+    v.textContent = d.ok ? "Passes" : "Rejected"; v.className = "big " + (d.ok ? "good" : "bad");
+    const p = [];
+    if (d.errors) p.push(d.errors + (d.errors === 1 ? " error" : " errors"));
+    if (d.warnings) p.push(d.warnings + (d.warnings === 1 ? " warning" : " warnings"));
+    $("counts").textContent = p.join(", ") + (d.ok ? " (warnings don't block the commit)" : "");
+  }
+  const by = {};
+  for (const i of d.issues) (by[i.line] ||= []).push(i);
+  const lines = d.lines.length ? d.lines : [""];
+  $("sheet").innerHTML = lines.map((t, k) => {
+    const n = k + 1, iss = by[n] || [];
+    const cls = iss.some(i => i.severity === "error") ? "err" : iss.length ? "warn" : "";
+    return `<div class="ln ${cls}"><span class="no">${n}</span><span class="tx">${esc(t) || " "}</span>` +
+      iss.map(i => `<div class="note ${i.severity === "error" ? "" : "w"}"><b>${i.severity === "error" ? "Error" : "Warning"}</b> ${esc(i.message)} <span class="r">${esc(i.rule)}</span>${i.hint ? `<div class="h">${esc(i.hint)}</div>` : ""}</div>`).join("") + "</div>";
+  }).join("") + (d.skipped ? `<div class="skip">${esc(d.skipped)}: not checked.</div>` : "");
+  lastFix = d.fixed;
+  $("fixbox").hidden = !d.fixed;
+  if (d.fixed) {
+    $("fixed").textContent = d.fixed;
+    $("changes").innerHTML = d.changes.map(c => `<li>${esc(c)}</li>`).join("") + (d.fixed_ok ? "" : "<li>Still needs a hand edit for the problems above that can't be fixed automatically.</li>");
+  }
+}
+
+function renderLog(d) {
+  const e2 = $("err2");
+  if (d.error) { e2.textContent = d.error; e2.hidden = false; return; }
+  e2.hidden = true;
+  const s = d.summary;
+  $("grade").textContent = s.grade; $("grade").className = "big " + (s.percent >= 80 ? "good" : "bad");
+  $("gsum").textContent = `${s.passing} of ${s.checked} commits pass (${s.percent}%)` + (s.skipped ? `, ${s.skipped} merge skipped` : "");
+  $("hist").innerHTML = d.commits.map(c => {
+    const m = c.skipped ? ["s", "·"] : c.ok ? ["ok", "✓"] : ["x", "✗"];
+    const why = c.issues.length ? `<div class="why">${c.issues.map(i => esc(i.message)).join("; ")}</div>` : "";
+    const sug = c.fixed && !c.ok ? `<div class="sug">→ ${esc(c.fixed)}</div>` : "";
+    return `<li><span class="m ${m[0]}" aria-label="${c.skipped ? "skipped" : c.ok ? "passes" : "fails"}">${m[1]}</span><code>${esc(c.sha.slice(0, 7))}</code><span class="hd">${esc(c.header)}</span>${why}${sug}</li>`;
+  }).join("");
+  const rmax = Math.max(1, ...s.rules.map(r => r[1])), tmax = Math.max(1, ...s.types.map(r => r[1]));
+  $("bars").innerHTML = (s.rules.length ? "<h2>Most common problems</h2>" + s.rules.slice(0, 6).map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span class="track"><span class="fill" style="width:${v / rmax * 100}%;display:block"></span></span><b>${v}</b></div>`).join("") : "") +
+    (s.types.length ? "<h2 style='margin-top:18px'>Passing commits by type</h2>" + s.types.map(([k, v]) => `<div class="bar t"><span>${esc(k)}</span><span class="track"><span class="fill" style="width:${v / tmax * 100}%;display:block"></span></span><b>${v}</b></div>`).join("") : "");
+}
+
+const runCheck = () => { if (api) renderCheck(JSON.parse(api.check($("msg").value))); };
+const runLog = () => { if (api) renderLog(JSON.parse(api.history($("log").value))); };
+const later = f => () => { clearTimeout(timer); timer = setTimeout(f, 200); };
+$("msg").addEventListener("input", later(runCheck));
+$("log").addEventListener("input", later(runLog));
+for (const k of ["bad", "plain", "good"]) $("s-" + k).addEventListener("click", () => { $("msg").value = SAMPLES[k]; runCheck(); });
+$("apply").addEventListener("click", () => { if (lastFix) { $("msg").value = lastFix; runCheck(); } });
+$("copyfix").addEventListener("click", async () => {
+  const b = $("copyfix");
+  try { await navigator.clipboard.writeText(lastFix || ""); b.textContent = "Copied"; } catch { b.textContent = "Copy blocked"; }
+  setTimeout(() => b.textContent = "Copy", 1600);
+});
+for (const [t, v] of [["tab-one", "view-one"], ["tab-log", "view-log"]]) $(t).addEventListener("click", () => {
+  for (const [t2, v2] of [["tab-one", "view-one"], ["tab-log", "view-log"]]) { $(t2).setAttribute("aria-selected", t2 === t); $(v2).hidden = v2 !== v; }
+});
+
+$("msg").value = SAMPLES.bad; $("log").value = SAMPLES.log;
+renderCheck(SAMPLE_CHECK); renderLog(SAMPLE_LOG);
+
+(async () => {
+  const st = $("status");
+  try {
+    if (typeof loadPyodide !== "function") throw new Error("Pyodide script did not load");
+    st.textContent = "Loading the Python engine (about 10 MB, first visit only)…";
+    const py = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/" });
+    py.FS.mkdirTree("/home/pyodide/cclint");
+    for (const m of MODULES) {
+      const res = await fetch("cclint/" + m);
+      if (!res.ok) throw new Error("could not fetch cclint/" + m);
+      py.FS.writeFile("/home/pyodide/cclint/" + m, await res.text());
+    }
+    py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+    api = py.pyimport("cclint.web");
+    st.innerHTML = "<b>Live.</b> Edit the message and the report updates.";
+    runCheck(); runLog();
+  } catch (e) {
+    st.textContent = "Showing the sample report only: the Python engine could not load (" + e.message + ").";
+    $("msg").readOnly = $("log").readOnly = true;
+  }
+})();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Sample project config. Copy to your repo root as .cclint.toml,
+# or put the same keys under [tool.cclint] in pyproject.toml.
+types = ["feat", "fix", "docs", "refactor", "perf", "test", "build", "ci", "chore", "revert"]
+scopes = ["api", "cart", "checkout", "search", "deps", "ui"]
+header-max = 72
+body-max-line = 100
+subject-case = "lower"
+ignore = []
