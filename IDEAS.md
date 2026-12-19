@@ -18,7 +18,7 @@ The backlog of upcoming projects. The daily run builds the top unchecked item, t
 - [x] **Photo EXIF privacy scrubber** (Rust CLI) — photos shared online leak GPS location; strip location and device metadata from a whole folder in one command. → [012-exif-scrubber](012-exif-scrubber/)
 - [x] **Recipe scaler & shopping list builder** (static web app) — scaling recipes for different headcounts and merging ingredients is tedious; scale servings, convert units, merge into one list. → [013-recipe-scaler](013-recipe-scaler/)
 - [x] **Git commit message linter** (Python, pre-commit hook) — messy commit history is hard to read; enforce Conventional Commits with helpful fix suggestions. → [014-commit-linter](014-commit-linter/)
-- [ ] **Attendance percentage calculator** (TypeScript web app) — college students need 75% attendance; enter attended/total per subject and see how many classes you can skip or must attend.
+- [x] **Attendance percentage calculator** (TypeScript web app) — college students need 75% attendance; enter attended/total per subject and see how many classes you can skip or must attend. → [015-attendance-planner](015-attendance-planner/)
 - [ ] **Invoice generator for freelancers** (Python → PDF) — small freelancers make invoices by hand in Word; generate clean GST-ready PDF invoices from a YAML file.
 - [ ] **CSV data cleaner** (Python CLI) — real-world spreadsheets have trimmed spaces, mixed date formats and duplicates; profile a CSV and auto-fix common problems with a report.
 - [ ] **Password policy & breach-pattern checker** (static web app, fully offline) — explain why a password is weak (patterns, dictionary words, keyboard walks) without sending it anywhere.

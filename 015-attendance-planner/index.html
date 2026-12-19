@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Attendance planner</title>
+<meta name="claude:search" content="An attendance planner for college students who need 75% in every subject. Paste your attended/held counts, weekly timetable and holidays; see how many classes you can still miss or must attend per subject, when you'll be back above the line, and tap days on a calendar to test skipping them. Looks like a ruled attendance register with blue ink and a red margin; also called a bunk calculator or attendance tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1424);--ink:light-dark(#141a2e,#e8ecf8);--grey:light-dark(#5d6478,#9aa3bb);--rule:light-dark(#d9e2f5,#26304a);--blue:light-dark(#1f3fbf,#7d97ff);--red:light-dark(#d7263d,#ff6b7d);--amber:light-dark(#b86e00,#ffb547);--panel:light-dark(#f3f6fd,#161d33);--onblue:light-dark(#fff,#0f1424)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+header.band{border-left:0}
+h1{font:800 clamp(34px,5vw,52px)/1.05 "Barlow Condensed",sans-serif;margin:0;color:var(--blue)}
+h2{font:800 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px}
+p{margin:6px 0;max-width:68ch}
+.lede{color:var(--grey)}
+#verdict{font-size:19px;margin-top:12px;max-width:62ch}
+#verdict b.r{color:var(--red)}#verdict b.b{color:var(--blue)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0;margin-top:18px;border-top:3px solid var(--blue)}
+.figs div{padding:8px 12px 0 0}
+.figs span{display:block;font-size:14px;color:var(--grey)}
+.figs b{font:800 clamp(30px,4vw,44px)/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.figs .bad b{color:var(--red)}
+/* register rows */
+.reg{border-top:2px solid var(--ink);margin-top:10px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 6.5em;gap:6px 18px;padding:14px 0;border-bottom:1px solid var(--rule);align-items:center}
+.row .nm b{display:block;font-weight:700}
+.row .nm>span{font-size:14px;color:var(--grey);font-variant-numeric:tabular-nums}
+.scale{position:relative;height:34px}
+.track{position:absolute;left:0;right:0;top:13px;height:8px;background:var(--rule);border-radius:4px}
+.span{position:absolute;top:13px;height:8px;background:var(--blue);opacity:.35;border-radius:4px}
+.now{position:absolute;top:6px;width:4px;height:22px;margin-left:-2px;background:var(--blue);border-radius:2px}
+.row.st-recover .now,.row.st-lost .now,.row.st-condonation .now{background:var(--red)}
+.tgt{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--red)}
+.tgt i{position:absolute;top:-2px;left:4px;font:600 12px/1 "Public Sans",sans-serif;font-style:normal;color:var(--red);white-space:nowrap}
+.ticks{position:relative;height:16px;font-size:12px;color:var(--grey)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.miss{text-align:right}
+.miss b{display:block;font:800 34px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.miss span{font-size:13px;color:var(--grey)}
+.row.st-recover .miss b,.row.st-lost .miss b,.row.st-condonation .miss b{color:var(--red)}
+.row.st-tight .miss b{color:var(--amber)}
+.adv{grid-column:1/-1;margin:0;font-size:15px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:3px;margin-left:6px;vertical-align:1px;background:var(--panel);color:var(--grey)}
+.st-recover .tag,.st-lost .tag,.st-condonation .tag{background:var(--red);color:#fff}
+.st-tight .tag{background:var(--amber);color:#fff}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr) 5.5em}.scale-wrap{grid-column:1/-1;grid-row:2}}
+/* calendar */
+.cal-head{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;justify-content:space-between}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:600 15px/1.2 "Public Sans",system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:6px;border:2px solid var(--blue);background:var(--bg);color:var(--blue);cursor:pointer}
+button.pri{background:var(--blue);color:var(--onblue)}
+button:focus-visible,select:focus-visible,textarea:focus-visible,label.wd:focus-within{outline:3px solid var(--red);outline-offset:2px}
+label.wd{display:inline-flex;align-items:center;gap:4px;font-size:14px;min-height:44px;padding:0 4px}
+label.wd input{width:18px;height:18px}
+.month{margin-top:16px}
+.month h3{font:700 15px/1 "Public Sans",sans-serif;margin:0 0 6px;color:var(--grey)}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.dow{font-size:12px;color:var(--grey);text-align:center}
+.cell{min-height:58px;border-radius:6px;padding:4px 5px;font-size:12px;line-height:1.2;text-align:left;border:1px solid var(--rule);background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:2px;font-weight:400}
+.cell b{font-size:15px}
+.cell.off{background:transparent;border-style:dashed;color:var(--grey);cursor:default}
+.cell.class{cursor:pointer;border-color:var(--blue)}
+.cell.locked{border-color:var(--red)}
+.cell.skip{background:var(--red);border-color:var(--red);color:#fff}
+.cell.skip .s{text-decoration:line-through}
+.cell .s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:520px){.cell .s{display:none}.cell{min-height:44px}}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--grey);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid var(--blue)}
+.legend .k2{background:var(--red);border-color:var(--red)}.legend .k3{border-color:var(--red)}.legend .k4{border:1px dashed var(--grey)}
+.out{margin-top:14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:left}
+th{font-size:13px;color:var(--grey);font-weight:600}
+td.bad{color:var(--red);font-weight:700}
+.two{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.two{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+textarea{width:100%;min-height:440px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:12px;border:2px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink);resize:vertical}
+.errs{border-left:4px solid var(--red);background:var(--panel);padding:10px 14px;margin:10px 0}
+.errs b{color:var(--red)}
+.errs ul{margin:6px 0 0;padding-left:20px}
+.help{font-size:15px}
+.help code{background:var(--panel);padding:1px 4px;border-radius:3px;font-size:14px}
+.sample{font-size:13px;color:var(--grey)}
+footer{font-size:14px;color:var(--grey)}
+footer a{color:var(--blue)}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Attendance planner</h1>
+  <p class="lede">How many classes can you still miss — or must you attend — in every subject to stay above the line, counted against your real timetable and holidays.</p>
+  <p id="verdict">Working out your term…</p>
+  <div class="figs" id="figs"></div>
+</header>
+
+<section class="band" aria-labelledby="h-subj">
+  <h2 id="h-subj">Every subject, now and at the end of term</h2>
+  <p class="lede">The marker is where you stand today. The shaded span runs from where you'd finish if you used every class you can miss, to where you'd finish attending everything. The dashed line is the target.</p>
+  <div class="reg" id="rows"></div>
+</section>
+
+<section class="band" aria-labelledby="h-cal">
+  <div class="cal-head">
+    <div>
+      <h2 id="h-cal">Plan days off</h2>
+      <p class="lede">Tap a class day to try skipping it; the end-of-term table updates. Days outlined red are ones you need to climb back first.</p>
+    </div>
+    <div class="ctl">
+      <button class="pri" id="suggest" type="button">Suggest days off</button>
+      <button id="clear" type="button">Clear</button>
+    </div>
+  </div>
+  <div class="ctl" style="margin-top:8px">
+    <label for="reserve" style="font-size:14px">Keep spare per subject</label>
+    <select id="reserve"><option>0</option><option>1</option><option>2</option><option>3</option></select>
+    <span style="font-size:14px;color:var(--grey);margin-left:8px">Only suggest:</span>
+    <span id="wds"></span>
+  </div>
+  <div id="cal"></div>
+  <div class="legend"><span><i></i>Class day</span><span><i class="k2"></i>Skipping</span><span><i class="k3"></i>Attend — climbing back</span><span><i class="k4"></i>Holiday or no classes</span></div>
+  <div class="out" id="out"></div>
+</section>
+
+<section class="band two" aria-labelledby="h-in">
+  <div>
+    <h2 id="h-in">Your semester</h2>
+    <p class="sample">Loaded with a made-up sample student — replace it with your own counts.</p>
+    <div id="errs"></div>
+    <textarea id="src" spellcheck="false" aria-label="Semester file"></textarea>
+    <div class="ctl" style="margin-top:8px">
+      <button id="today" type="button">Set “as of” to today</button>
+      <button id="reset" type="button">Restore sample</button>
+    </div>
+  </div>
+  <div class="help">
+    <h2>How to fill it in</h2>
+    <p><code>as of:</code> the date your counts are up to. <code>last day:</code> the last teaching day. <code>target:</code> usually 75. <code>condonation:</code> optional medical floor. <code>reserve:</code> classes to keep spare for sick days.</p>
+    <p><b>[subjects]</b> one per line, attended/held from your portal: <code>DBMS 38/48</code>. Add <code>@80</code> for a subject with its own target.</p>
+    <p><b>[timetable]</b> <code>Mon: DBMS, OS</code>. A two-period lab that counts twice: <code>DBMS Lab x2</code>. Alternate Saturdays: <code>Sat (1,3,5): ...</code> means the 1st, 3rd and 5th Saturday only.</p>
+    <p><b>[holidays]</b> <code>2027-01-26 Republic Day</code> or a range <code>2026-12-28..2027-01-02 Winter break</code>. Dates can also be written 26/01/2027.</p>
+    <p>Everything runs on this page; nothing is uploaded. The same code runs as a command-line tool — see the README.</p>
+  </div>
+</section>
+
+<footer class="band">Day 015 of <a href="../">Daily Build</a> · <a href="https://github.com/shishirashree/daily-builds/tree/main/015-attendance-planner">Source</a></footer>
+
+<script type="module">
+import { parseSemester, analyse, whatIf, planDaysOff, advice, fmtPct, prettyDate, isoDate, weekday, todayDay, InputError } from "./lib/index.js";
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const KEY = "attendance-planner-src";
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const LABEL = { safe: "Safe", tight: "Tight", recover: "Below target", condonation: "Needs condonation", lost: "Can't reach" };
+let SAMPLE = "";
+let report = null;
+let skip = new Set();
+const onlyDays = new Set();
+
+$("wds").innerHTML = [1, 2, 3, 4, 5, 6].map((d) => `<label class="wd"><input type="checkbox" id="wd${d}" value="${d}">${DOW[d]}</label>`).join("");
+
+function render() {
+  let sem;
+  try {
+    sem = parseSemester($("src").value);
+    $("errs").innerHTML = "";
+  } catch (e) {
+    const probs = e instanceof InputError ? e.problems : [{ line: 0, message: e.message }];
+    $("errs").innerHTML = `<div class="errs" role="alert"><b>Couldn't read this — fix ${probs.length === 1 ? "this" : `these ${probs.length} problems`} and the plan updates:</b><ul>${probs.map((p) => `<li>${p.line ? `Line ${p.line}: ` : ""}${esc(p.message)}</li>`).join("")}</ul></div>`;
+    if (!report) $("verdict").textContent = "Fix the semester details below to see your plan.";
+    return;
+  }
+  const reserveSel = $("reserve");
+  if (!reserveSel.dataset.touched) reserveSel.value = String(Math.min(3, sem.reserve));
+  sem.reserve = Number(reserveSel.value);
+  report = analyse(sem);
+  const teaching = new Set(report.days.map((d) => d.date));
+  skip = new Set([...skip].filter((d) => teaching.has(d)));
+  drawSummary();
+  drawRows();
+  drawCal();
+  drawOut();
+}
+
+function drawSummary() {
+  const subs = report.subjects;
+  const below = subs.filter((s) => s.status === "recover");
+  const gone = subs.filter((s) => s.status === "lost" || s.status === "condonation");
+  const plan = planDaysOff(report, {});
+  let v;
+  if (gone.length) v = `<b class="r">${gone.map((s) => esc(s.name)).join(", ")}</b> can't reach target this term even with full attendance — sort out condonation now.`;
+  else if (below.length) v = `<b class="r">${below.length} subject${below.length > 1 ? "s are" : " is"} below target</b> (${below.map((s) => esc(s.name)).join(", ")}) but recoverable by attending every class until it's back. After that you can take <b class="b">${plan.skip.length} whole day${plan.skip.length === 1 ? "" : "s"}</b> off.`;
+  else v = `Every subject is at or above target. You can take <b class="b">${plan.skip.length} whole day${plan.skip.length === 1 ? "" : "s"}</b> off and still finish above the line in all of them.`;
+  $("verdict").innerHTML = v;
+  const minMiss = Math.min(...subs.filter((s) => s.status !== "lost" && s.status !== "condonation").map((s) => s.canMiss));
+  const figs = [
+    ["Teaching days left", report.days.length, ""],
+    ["Subjects below target", below.length + gone.length, below.length + gone.length ? "bad" : ""],
+    ["Whole days you can skip", plan.skip.length, ""],
+    ["Fewest misses left", Number.isFinite(minMiss) ? minMiss : "—", minMiss === 0 ? "bad" : ""],
+  ];
+  $("figs").innerHTML = figs.map(([k, n, c]) => `<div class="${c}"><span>${k}</span><b>${n}</b></div>`).join("");
+}
+
+function drawRows() {
+  const lo = Math.max(0, Math.min(50, ...report.subjects.map((s) => Math.floor(Math.min(s.percent, s.bestFinal) / 10) * 10)));
+  const x = (p) => `${((Math.max(lo, Math.min(100, p)) - lo) / (100 - lo)) * 100}%`;
+  const ticks = [];
+  for (let t = lo; t <= 100; t += 10) ticks.push(t);
+  $("rows").innerHTML = report.subjects.map((s) => {
+    const worst = ((s.attended + s.remaining - s.canMiss) * 100) / Math.max(1, s.held + s.remaining);
+    const a = Math.min(worst, s.bestFinal), b = Math.max(worst, s.bestFinal);
+    const missTxt = s.status === "lost" || s.status === "condonation" ? [`${-s.shortBy}`, "classes short"] : s.status === "recover" ? [String(s.mustAttend), "to attend in a row"] : [String(s.canMiss), `can miss of ${s.remaining}`];
+    return `<div class="row st-${s.status}">
+      <div class="nm"><b>${esc(s.name)}<span class="tag">${LABEL[s.status]}</span></b><span>${s.attended}/${s.held} · ${fmtPct(s.percent)} now · best ${fmtPct(s.bestFinal)}</span></div>
+      <div class="scale-wrap"><div class="scale" role="img" aria-label="${esc(s.name)}: ${fmtPct(s.percent)} now, target ${s.target}%">
+        <div class="track"></div>
+        <div class="span" style="left:${x(a)};width:calc(${x(b)} - ${x(a)})"></div>
+        <div class="tgt" style="left:${x(s.target)}"><i>${s.target}%</i></div>
+        <div class="now" style="left:${x(s.percent)}"></div>
+      </div>
+      <div class="ticks">${ticks.map((t) => `<span style="left:${x(t)}">${t}</span>`).join("")}</div></div>
+      <div class="miss"><b>${missTxt[0]}</b><span>${missTxt[1]}</span></div>
+      <p class="adv">${esc(advice(s, report.semester.condonation))}</p>
+    </div>`;
+  }).join("");
+}
+
+function lockedDates() {
+  const until = new Map();
+  for (const s of report.subjects) if (s.status === "recover") until.set(s.name, s.backOnTrack ?? Infinity);
+  for (const s of report.subjects) if (s.status === "lost" || s.status === "condonation") until.set(s.name, Infinity);
+  const locked = new Set();
+  for (const d of report.days) for (const n of d.classes.keys()) if (d.date <= (until.get(n) ?? -Infinity)) locked.add(d.date);
+  return locked;
+}
+
+function drawCal() {
+  const sem = report.semester;
+  const byDate = new Map(report.days.map((d) => [d.date, d]));
+  const locked = lockedDates();
+  const hol = (d) => sem.holidays.find((h) => d >= h.from && d <= h.to);
+  const months = [];
+  for (let d = sem.asOf + 1; d <= sem.lastDay; d++) {
+    const iso = isoDate(d);
+    const key = iso.slice(0, 7);
+    if (!months.length || months[months.length - 1].key !== key) months.push({ key, days: [] });
+    if (weekday(d) !== 0) months[months.length - 1].days.push(d);
+  }
+  $("cal").innerHTML = months.filter((m) => m.days.length).map((m) => {
+    const [y, mo] = m.key.split("-").map(Number);
+    const lead = weekday(m.days[0]) - 1;
+    const cells = m.days.map((d) => {
+      const day = byDate.get(d);
+      const num = Number(isoDate(d).slice(8));
+      if (!day) {
+        const h = hol(d);
+        return `<div class="cell off" title="${esc(h ? h.label : "No classes")}"><b>${num}</b><span class="s">${esc(h ? h.label : "—")}</span></div>`;
+      }
+      const subs = [...day.classes].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n));
+      const cls = skip.has(d) ? "skip" : locked.has(d) ? "locked" : "";
+      return `<button type="button" class="cell class ${cls}" data-d="${d}" aria-pressed="${skip.has(d)}" title="${esc(prettyDate(d) + ": " + subs.join(", "))}"><b>${num}</b>${subs.map((t) => `<span class="s">${esc(t)}</span>`).join("")}</button>`;
+    });
+    return `<div class="month"><h3>${MON[mo - 1]} ${y}</h3><div class="grid">${DOW.slice(1).map((n) => `<div class="dow">${n}</div>`).join("")}${"<div></div>".repeat(lead)}${cells.join("")}</div></div>`;
+  }).join("");
+}
+
+function drawOut() {
+  const res = whatIf(report, skip);
+  const n = skip.size;
+  const head = n ? `<p><b>Skipping ${n} day${n === 1 ? "" : "s"}</b> (${[...skip].sort((a, b) => a - b).map(prettyDate).map(esc).join(", ")}) and attending the rest, you finish:</p>` : `<p>No days marked yet. Attending every remaining class, you finish:</p>`;
+  $("out").innerHTML = `${head}<table><thead><tr><th>Subject</th><th>Misses</th><th>End of term</th><th>Target</th></tr></thead><tbody>${res.map((o) => `<tr><td>${esc(o.name)}</td><td>${o.missed}</td><td class="${o.ok ? "" : "bad"}">${fmtPct(o.finalPercent)}${o.ok ? "" : " — below"}</td><td>${o.target}%</td></tr>`).join("")}</tbody></table>`;
+}
+
+$("cal").addEventListener("click", (e) => {
+  const b = e.target.closest("button.cell");
+  if (!b) return;
+  const d = Number(b.dataset.d);
+  skip.has(d) ? skip.delete(d) : skip.add(d);
+  drawCal();
+  drawOut();
+});
+$("suggest").addEventListener("click", () => {
+  if (!report) return;
+  const plan = planDaysOff(report, { allowedWeekdays: onlyDays.size ? [...onlyDays] : undefined });
+  skip = new Set(plan.skip.map((d) => d.date));
+  drawCal();
+  drawOut();
+});
+$("clear").addEventListener("click", () => { skip.clear(); if (report) { drawCal(); drawOut(); } });
+$("reserve").addEventListener("change", (e) => { e.target.dataset.touched = "1"; render(); });
+$("wds").addEventListener("change", (e) => { const v = Number(e.target.value); e.target.checked ? onlyDays.add(v) : onlyDays.delete(v); });
+let t;
+$("src").addEventListener("input", () => {
+  clearTimeout(t);
+  t = setTimeout(() => { try { localStorage.setItem(KEY, $("src").value); } catch {} render(); }, 250);
+});
+$("today").addEventListener("click", () => {
+  const iso = isoDate(todayDay());
+  const ta = $("src");
+  ta.value = /^\s*(as of|today)\s*:.*$/im.test(ta.value) ? ta.value.replace(/^(\s*(?:as of|today)\s*:\s*)\S+/im, `$1${iso}`) : `as of: ${iso}\n${ta.value}`;
+  ta.dispatchEvent(new Event("input"));
+});
+$("reset").addEventListener("click", () => { $("src").value = SAMPLE; skip.clear(); try { localStorage.removeItem(KEY); } catch {} render(); });
+
+(async () => {
+  try {
+    SAMPLE = await (await fetch("samples/sem-3.txt")).text();
+  } catch {
+    SAMPLE = "";
+  }
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch {}
+  $("src").value = saved || SAMPLE;
+  render();
+})();
+}
+</script>
+</body>
+</html>
